@@ -12,6 +12,10 @@ Extract the ZIP to a permanent folder and run **Scout.exe** on Windows 10 or 11 
 4. Start a public standard 1v1. A new match replaces the example and opens Scout. Check both sides, the profile ID and whether keyboard focus stays in the game. Try a random pick, a mirror and two consecutive games. Record whether cards appear while loading or how long after play begins. If detection lags, select the civilizations manually. A manual selection during a match stays until **Use live**, saving the profile or a new match ID.
 5. Hide the window mid-game and check it stays hidden until the next match. Verify game exit, optional sign-in startup and monitor removal.
 
+## Tech trees
+
+Choose **Your tree** or **Opponent tree** to see the selected civilization offline. Each side remembers its own building. Use the building dropdown to switch branches or select **All buildings**. Ages run from top to bottom. Arrows connect upgrades in the same column. Red crosses mark unavailable entries. Scroll sideways on wider branches such as University. The diagram shows standard availability, not live research. **Open full tree online** opens the corresponding civilization on aoe2techtree.net in your default browser.
+
 ## Data scope
 
 This is a standard civilization reference. Availability is independent of the opponent's research, age and resources. Changes from mods, full tech tree, allied bonuses and special modes are outside the catalog. Standard bonuses can compensate for missing upgrades.
@@ -24,10 +28,10 @@ Scout checks for AoE2DE_s.exe every five seconds. During play it sends the activ
 
 The source folder contains a separate copy of the embedded catalog. Run build.cmd in that folder to test and compile. Run build.cmd test-ui for the simulated window test. Tests.cs covers all ordered matchups with synthetic responses. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
 
-Run python import_catalog.py to regenerate catalog.json from the pinned source before rebuilding. To update, review new IDs, aliases and regional lines, change the revision and source hashes, update the displayed revision, review the catalog diff and rerun tests. See PLAN.md for the original roadmap.
+Run python import_catalog.py followed by python import_trees.py to regenerate catalog.json and trees.json from the pinned source before rebuilding. To update, review new IDs, aliases and regional lines, change the revision and source hashes, update the displayed revision, review the catalog diff and rerun tests. See PLAN.md for the original roadmap.
 
 ## Credits
 
-[Siege Engineers AoE2 Tech Tree](https://github.com/SiegeEngineers/aoe2techtree/tree/e56728e76b7d08301fba7b18d5f16bc8554c109a) supplied data/data.json and data/locales/en/strings.json. See TECHTREE-LICENSE.txt. Match lookup uses [AoE2 Companion](https://aoe2companion.com/), following the approach in [Insta Scout](https://github.com/aliencoded/aoe2-stats-overlay-rust).
+[Siege Engineers AoE2 Tech Tree](https://github.com/SiegeEngineers/aoe2techtree/tree/e56728e76b7d08301fba7b18d5f16bc8554c109a) supplied data/trees, data/data.json and data/locales/en/strings.json. See TECHTREE-LICENSE.txt. Match lookup uses [AoE2 Companion](https://aoe2companion.com/), following the approach in [Insta Scout](https://github.com/aliencoded/aoe2-stats-overlay-rust).
 
 Age of Empires II © Microsoft Corporation. Scout was created under Microsoft's [Game Content Usage Rules](https://www.xbox.com/en-us/developers/rules) using assets from Age of Empires II, and it is not endorsed by or affiliated with Microsoft.

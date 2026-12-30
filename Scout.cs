@@ -19,7 +19,22 @@ partial class Scout : Form {
     ComboBox left,right;
     Comparison board;
     bool syncing,details;
-    Button tab,example;
+    Button tab,example,overview,yourTab,theirTab;
+    TechTree yours=new TechTree(), theirs=new TechTree();
+
+    void SelectView(int view) {
+
+        details=view==1;
+        board.Visible=view<2;
+        yours.Visible=view==2;
+        theirs.Visible=view==3;
+        var buttons=new[]{overview,tab,yourTab,theirTab};
+        for(int i=0;i<buttons.Length;i++){
+            buttons[i].BackColor=i==view?(i==3?gold:mint):Color.FromArgb(36,52,71);
+            buttons[i].ForeColor=i==view?ink:Color.White;
+        }
+        RefreshCards();
+    }
     string manualId;
     TextBox profile=new TextBox();
     CheckBox startup=new CheckBox();
@@ -82,7 +97,12 @@ partial class Scout : Form {
         map.Text=demo?"Manual comparison":m==null?"Waiting for a 1v1":(String.IsNullOrEmpty(m.Map)?"":m.Map+"   ·   ")+"#"+m.Id;
     }
     void RefreshCards() {
-        board.Display(left.SelectedItem as string,right.SelectedItem as string,details);
+        string x=data.Name(left.SelectedItem as string),y=data.Name(right.SelectedItem as string);
+        board.Display(x,y,details);
+        yourTab.Text="Your tree   /   "+(x??"Choose civ");
+        theirTab.Text="Opponent tree   /   "+(y??"Choose civ");
+        yours.SetCiv(x);
+        theirs.SetCiv(y);
     }
     void Resume() {
         demo=false; manualId=null; PaintMatch(session.Current);
@@ -108,10 +128,10 @@ partial class Scout : Form {
         };
         TextAt("SCOUT    /    AGE OF EMPIRES II",20,8,270,30,10,mint);
         map=TextAt("",300,8,268,30,10,muted);
-        tab=ButtonAt("Unit lines",578,8,102,()=>{
-            details=!details;tab.Text=details?"Overview":"Unit lines";
-            RefreshCards();
-        });
+        overview=ButtonAt("Overview",8,144,145,()=>SelectView(0));
+        tab=ButtonAt("Unit lines",158,144,145,()=>SelectView(1));
+        yourTab=ButtonAt("Your tree",308,144,293,()=>SelectView(2));
+        theirTab=ButtonAt("Opponent tree",606,144,306,()=>SelectView(3));
         example=ButtonAt("Example",688,8,94,Preview);
         ButtonAt("Use live",790,8,107,Resume);
         TextAt("YOU",22,46,400,23,10,mint);
@@ -121,7 +141,11 @@ partial class Scout : Form {
         them=TextAt("",468,110,425,28,10,muted);
         int foot=ClientSize.Height-96;
         board=new Comparison(data);
-        board.SetBounds(8,143,904,foot-145); Controls.Add(board);
+        foreach(Control panel in new Control[]{board,yours,theirs}) {
+            panel.SetBounds(8,181,904,foot-183);
+            Controls.Add(panel);
+        }
+        SelectView(0);
         status=TextAt("Checking for Age of Empires II…",20,foot,885,35,10,mint);
         TextAt("AoE profile ID   /   blank for Steam",20,foot+36,227,32,10,muted);
         profile.Bounds=new Rectangle(252,foot+39,125,29); profile.Text=saved;

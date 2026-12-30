@@ -3,6 +3,11 @@ using System.Windows.Forms;
 using System.Drawing;
 
 partial class Scout {
+    void CaptureWindow(Bitmap img) {
+        Refresh();
+        Application.DoEvents();
+        using(var g=Graphics.FromImage(img))g.CopyFromScreen(PointToScreen(Point.Empty),Point.Empty,ClientSize);
+    }
     void CheckPair(string x,string y) {
         Application.DoEvents();
         if(left.Text!=x || right.Text!=y || board.LeftCard!=data.Find(x) || board.RightCard!=data.Find(y))
@@ -16,7 +21,7 @@ partial class Scout {
             w.CheckPair("Britons","Franks");
             w.left.SelectedItem="Japanese"; w.right.SelectedItem="Mongols";
             for(int i=0;i<4;i++) {
-                w.tab.PerformClick();
+                (w.details?w.overview:w.tab).PerformClick();
                 w.CheckPair("Japanese","Mongols");
                 w.example.PerformClick();
                 w.AcceptMatch(null);
@@ -42,23 +47,53 @@ partial class Scout {
             w.left.SelectedItem="Celts";
             w.AcceptMatch(new Match { Id="101",Start=m.Start.AddMinutes(1),Map="Arabia",YourName="Player 1",EnemyName="Player 2",You="Persians",Enemy="Poles" });
             if(!w.Visible || w.left.Text!="Persians" || w.right.Text!="Poles")throw new Exception("new match");
-            w.tab.PerformClick();
+            (w.details?w.overview:w.tab).PerformClick();
             Application.DoEvents();
             w.example.PerformClick();
             w.CheckPair("Persians","Poles");
             if(!w.details)throw new Exception("unit lines");
             if(Environment.GetEnvironmentVariable("SCOUT_CAPTURE")!=null) {
                 using(var img=new Bitmap(w.ClientSize.Width,w.ClientSize.Height)) {
-                    w.DrawToBitmap(img,w.ClientRectangle);
+                    w.CaptureWindow(img);
                     img.Save("lines.png");
-                    w.tab.PerformClick();
+                    (w.details?w.overview:w.tab).PerformClick();
                     w.AcceptMatch(null);w.Reveal();w.example.PerformClick();
                     Application.DoEvents();
-                    w.DrawToBitmap(img,w.ClientRectangle);
+                    w.CaptureWindow(img);
                     img.Save("overview.png");
-                    w.tab.PerformClick();
+                    (w.details?w.overview:w.tab).PerformClick();
                 }
             }
+            w.left.SelectedItem="Armenians";w.right.SelectedItem="Franks";
+            w.yourTab.PerformClick();
+            w.yours.SelectPage(1);
+            w.theirTab.PerformClick();
+            w.theirs.SelectPage(4);
+            w.yourTab.PerformClick();
+            if(w.yours.Page.Title!="Barracks" || w.theirs.Page.Title!="Blacksmith") throw new Exception("building selection");
+            w.CheckPair("Armenians","Franks");
+            if(!w.yours.Visible || w.theirs.Visible || w.board.Visible)throw new Exception("wrong panel");
+            Application.DoEvents();
+            if(Environment.GetEnvironmentVariable("SCOUT_CAPTURE")!=null) {
+                using(var img=new Bitmap(w.ClientSize.Width,w.ClientSize.Height)) {
+                    w.CaptureWindow(img);
+                    img.Save("tree.png");
+                }
+            }
+            int total=0;
+            foreach(var pair in Branch.Load()) {
+                w.left.SelectedItem=pair.Key;
+                w.right.SelectedItem=pair.Key;
+                if(w.yours.Civ!=pair.Key || w.theirs.Civ!=pair.Key)throw new Exception("tree mismatch");
+                for(int j=0;j<pair.Value.Length;j++){
+                    w.yours.SelectPage(j);
+                    if(w.yours.Page.Title!=pair.Value[j].Title)throw new Exception("page mismatch");
+                    total+=w.yours.Page.Nodes.Length;
+                }
+            }
+            if(total!=9738)throw new Exception("tree coverage");
+            Console.WriteLine("PASS both trees for 56 civilizations and "+total+" entries");
+            w.tab.PerformClick();
             w.board.Height=340;
             Application.DoEvents(); w.board.Refresh();
             if(!w.board.VerticalScroll.Visible)throw new Exception("scrollbar");
@@ -68,7 +103,7 @@ partial class Scout {
             foreach(string name in w.data.Cards.Keys) {
                 w.left.SelectedItem=name;
                 w.board.Refresh();
-                w.tab.PerformClick();
+                (w.details?w.overview:w.tab).PerformClick();
                 w.CheckPair(name,"Incas");
                 w.board.Refresh();
             }
