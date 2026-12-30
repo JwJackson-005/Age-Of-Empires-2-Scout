@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Web.Script.Serialization;
 
 public class Card {
     public string Role, Bonuses, Units, Unique, Team, Smith, Other, Gaps, Absent, Regional;
@@ -16,10 +14,7 @@ public class Catalog {
     static readonly Lazy<Catalog> embeddedCatalog=new Lazy<Catalog>(ReadEmbedded);
     public static Catalog Load() {return embeddedCatalog.Value;}
     static Catalog ReadEmbedded() {
-        using(var input=typeof(Catalog).Assembly.GetManifestResourceStream("catalog.json"))
-        using(var catalogReader=new StreamReader(input)) {
-            return new JavaScriptSerializer().Deserialize<Catalog>(catalogReader.ReadToEnd());
-        }
+        return EmbeddedJson.Load<Catalog>("catalog.json");
     }
     public string Name(string input) {
         if (String.IsNullOrWhiteSpace(input)) {

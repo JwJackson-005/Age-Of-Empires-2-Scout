@@ -2,28 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.IO;
 using System.Linq;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-public class TreeNodeData {
-    public string Name,Kind;
-    public bool Missing;
-    public int X,Y,Parent;
-}
-public class Branch {
-    public string Title {get;set;}
-    public string Requires;
-    public int Age;
-    public bool Missing;
-    public TreeNodeData[] Nodes;
-    public static Dictionary<string,Branch[]> Load() {
-        using(var stream=typeof(Branch).Assembly.GetManifestResourceStream("trees.json"))
-        using(var reader=new StreamReader(stream))
-            return new JavaScriptSerializer().Deserialize<Dictionary<string,Branch[]>>(reader.ReadToEnd());
-    }
-}
 class TechTree : Panel {
     static readonly Dictionary<string,Branch[]> civilizationTrees=Branch.Load();
     static readonly string[] ageNames={"Dark","Feudal","Castle","Imperial"};

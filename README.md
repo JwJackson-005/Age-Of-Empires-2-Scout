@@ -6,16 +6,35 @@ Scout is a second-monitor Windows companion for Age of Empires II Definitive Edi
 
 ## Build from source
 
-On Windows 10 or 11 with .NET Framework 4.8, open PowerShell in the folder containing `build.cmd`. Quit any running copy of Scout before rebuilding.
+Scout targets **.NET 10**. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on a supported Windows 10 or 11 machine. Open `Scout.sln` in an IDE that supports .NET 10, or open PowerShell in the repository root. Quit any running copy of Scout before rebuilding.
 
 ```powershell
 .\build.cmd
-.\Scout.exe
+.\src\Scout\bin\Release\net10.0-windows\Scout.exe
 ```
 
-The script runs the catalog and match tests before compiling the app. Run `.\build.cmd test-ui` to also exercise the interface. The bundled JSON files and icon are ready to use. No extra packages or downloads are required to build. The resulting executable is unsigned.
+`build.cmd` builds the solution and runs the core regression tests. To also exercise the Windows Forms interface, run `.\build.cmd test-ui`. No third-party NuGet packages are required.
 
-**Upgrading from Step 1** — Quit the old copy from the tray first. If it starts with Windows, disable that option in the old copy before moving it. Enable it in the new copy if desired.
+To build or run directly with the SDK:
+
+```powershell
+dotnet build Scout.sln --configuration Release
+dotnet run --project src/Scout --configuration Release
+dotnet run --project tests/Scout.Tests --configuration Release
+dotnet run --project tests/Scout.UiTests --configuration Release
+```
+
+The core regression suite also runs on Linux or macOS with the .NET 10 SDK. The desktop app and UI regression suite require Windows.
+
+To create a portable, self-contained Windows x64 release (no separate desktop runtime installation needed):
+
+```powershell
+dotnet publish src/Scout/Scout.csproj --configuration Release --runtime win-x64 --self-contained true --output publish
+```
+
+Keep the files in the publish output together and launch `publish\Scout.exe`. The executable is unsigned. Framework-dependent builds instead require the .NET 10 Desktop Runtime on the destination machine.
+
+**Upgrading from the .NET Framework version** — Quit the old copy from the tray first. If it starts with Windows, disable that option in the old copy before moving it. Enable it again in the new version if desired. Scout retains the existing per-user registry settings.
 
 ## Window controls
 
@@ -43,7 +62,16 @@ Scout checks for AoE2DE_s.exe every five seconds. During play it sends the activ
 
 ## Source and tests
 
-The compiler embeds catalog.json and trees.json in Scout.exe. Scout.ico contains nine sizes of the original shield design. To regenerate it from Scout.svg, run node icon.cjs with sharp installed. The included icon is ready to build. Tests.cs covers all ordered matchups with synthetic rosters using the civ and civName pairs observed in public AoE2 Companion match history. Scout prefers the civ key, falls back to civName and maps Maya to Mayans and Inca to Incas. Unresolved picks remain pending. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
+The SDK-style solution contains four projects:
+
+- `src/Scout.Core`: match parsing, civilization catalog, and tree data models. Targets `net10.0` and embeds `catalog.json` and `trees.json` in Scout.Core.dll.
+- `src/Scout`: Windows Forms application targeting `net10.0-windows`, including the embedded app and tray icon.
+- `tests/Scout.Tests`: cross-platform console-based regression suite covering all 3,136 ordered matchups, match status and the embedded civilization/tree data.
+- `tests/Scout.UiTests`: Windows-only console-based UI regression suite covering display and match transitions without a running game.
+
+The migration preserves the existing dependency-free regression harnesses; run them with `dotnet run` as shown above. GitHub Actions runs both the core and Windows suites. Scout uses the civilization key first, falls back to civName, maps Maya to Mayans and Inca to Incas, and keeps unresolved picks pending. Windows live matchmaking and focus behavior still require manual verification.
+
+Scout.ico contains nine sizes of the original shield design. To regenerate it from Scout.svg, run `node icon.cjs` with sharp installed. The included icon is ready to build.
 
 Run python import_catalog.py followed by python import_trees.py to regenerate catalog.json and trees.json from the pinned source before rebuilding. To update, review new IDs, aliases and regional lines, change the revision and source hashes, update the displayed revision, review the catalog diff and rerun tests. See PLAN.md for the original roadmap.
 

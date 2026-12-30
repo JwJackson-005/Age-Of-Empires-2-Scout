@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Keep existing null behavior during the runtime migration. -->
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>

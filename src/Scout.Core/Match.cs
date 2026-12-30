@@ -1,8 +1,7 @@
 using System;
 using System.Linq;
 using System.Globalization;
-using System.Web.Script.Serialization;
-using Row = System.Collections.Generic.Dictionary<string,object>;
+using System.Text.Json;
 
 public class Match {
     public string Id, Map, You, Enemy, YourName, EnemyName;
@@ -14,12 +13,14 @@ public class Match {
     const int MaximumMatchAgeHours = 6;
 
     public static string Profile(string json) {
-        return Field(Rows(Parse(json), "profiles").Single(), "profileId");
+        using var document = JsonDocument.Parse(json);
+        return Field(Rows(document.RootElement, "profiles").Single(), "profileId");
     }
 
     public static Match Read(string json, string profile, DateTime now) {
         // A newer completed game also supersedes an older orphaned live record.
-        var latest = Rows(Parse(json), "matches")
+        using var document = JsonDocument.Parse(json);
+        var latest = Rows(document.RootElement, "matches")
             .Select(match => new { Match = match, Start = ReadStart(match) })
             .Where(match => match.Start <= now.AddMinutes(MaximumFutureMinutes) &&
                 match.Start >= now.AddHours(-MaximumMatchAgeHours))
@@ -42,7 +43,7 @@ public class Match {
         }
 
         var localPlayer = players.First(player => Field(player, "profileId") == profile);
-        var opponent = players.First(player => player != localPlayer);
+        var opponent = players.First(player => Field(player, "profileId") != profile);
         return new Match {
             Id = Field(latest.Match, "matchId"),
             Start = latest.Start,
@@ -54,16 +55,16 @@ public class Match {
         };
     }
 
-    static DateTime ReadStart(Row match) {
+    static DateTime ReadStart(JsonElement match) {
         DateTime start;
         DateTime.TryParse(Field(match, "started"), CultureInfo.InvariantCulture,
             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out start);
         return start;
     }
 
-    static bool IsUnfinished(Row match) {
+    static bool IsUnfinished(JsonElement match) {
         // Missing finish status is ambiguous; only an explicit null indicates live play.
-        if (Field(match, "matchId") == "" || !match.ContainsKey("finished") || match["finished"] != null) {
+        if (Field(match, "matchId") == "" || !match.TryGetProperty("finished", out var finished) || finished.ValueKind != JsonValueKind.Null) {
             return false;
         }
 
@@ -71,28 +72,51 @@ public class Match {
         return abandoned == "" || abandoned == "False";
     }
 
-    static string Civ(Row player) {
+    static string Civ(JsonElement player) {
         // Companion keys match the catalog even when the display name is
         // singular or localized. Keep unresolved picks pending for the next poll.
         var catalog = Catalog.Load();
         return catalog.Name(Field(player, "civ")) ?? catalog.Name(Field(player, "civName")) ?? Waiting;
     }
 
-    static string Field(Row row, string key) {
-        return row.ContainsKey(key) ? Convert.ToString(row[key], CultureInfo.InvariantCulture).Trim() : "";
+    static string Field(JsonElement row, string key) {
+        if (!row.TryGetProperty(key, out var value) || value.ValueKind == JsonValueKind.Null) {
+            return "";
+        }
+
+        // Match the previous invariant scalar conversion: numeric IDs and
+        // strings are compared consistently, and JSON false means "False".
+        if (value.ValueKind == JsonValueKind.Number) {
+            if (value.TryGetInt64(out long integer)) {
+                return integer.ToString(CultureInfo.InvariantCulture);
+            }
+            if (value.TryGetDecimal(out decimal number)) {
+                return number.ToString(CultureInfo.InvariantCulture);
+            }
+            return value.GetDouble().ToString(CultureInfo.InvariantCulture);
+        }
+        if (value.ValueKind == JsonValueKind.True) {
+            return "True";
+        }
+        if (value.ValueKind == JsonValueKind.False) {
+            return "False";
+        }
+
+        return value.ToString().Trim();
     }
 
-    static Row[] Rows(Row row, string key) {
-        object rowValue;
-        if (!row.TryGetValue(key, out rowValue) || !(rowValue is object[])) {
+    static JsonElement[] Rows(JsonElement row, string key) {
+        if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty(key, out var value) ||
+            value.ValueKind != JsonValueKind.Array) {
             throw new FormatException(key);
         }
-        return ((object[])rowValue).Cast<Row>().ToArray();
+        var rows = value.EnumerateArray().ToArray();
+        if (rows.Any(item => item.ValueKind != JsonValueKind.Object)) {
+            throw new FormatException(key);
+        }
+        return rows;
     }
 
-    static Row Parse(string json) {
-        return (Row)new JavaScriptSerializer().DeserializeObject(json);
-    }
 }
 
 public class Session {
