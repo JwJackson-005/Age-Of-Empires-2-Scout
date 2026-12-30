@@ -1,6 +1,19 @@
 # Scout · AoE II DE companion
 
-Extract the ZIP to a permanent folder and run **Scout.exe** on Windows 10 or 11 with .NET Framework 4.8. The executable is unsigned. The full English catalog is embedded. No installer, administrator access, Python or game modification is needed.
+Scout is a second-monitor Windows companion for Age of Empires II Definitive Edition. It detects public 1v1 matchups, compares 56 civilizations and displays both technology trees offline.
+
+![Scout comparing Britons and Franks](overview.png)
+
+## Build from source
+
+On Windows 10 or 11 with .NET Framework 4.8, open PowerShell in the folder containing `build.cmd`. Quit any running copy of Scout before rebuilding.
+
+```powershell
+.\build.cmd
+.\Scout.exe
+```
+
+The script runs the catalog and match tests before compiling the app. Run `.\build.cmd test-ui` to also exercise the interface. The bundled JSON files and icon are ready to use. No extra packages or downloads are required to build. The resulting executable is unsigned.
 
 **Upgrading from Step 1** — Quit the old copy from the tray first. If it starts with Windows, disable that option in the old copy before moving it. Enable it in the new copy if desired.
 
@@ -30,7 +43,7 @@ Scout checks for AoE2DE_s.exe every five seconds. During play it sends the activ
 
 ## Source and tests
 
-The source folder contains a separate copy of the embedded catalog. Scout.ico contains nine sizes of the original shield design. To regenerate it from Scout.svg, run node icon.cjs with sharp installed. The included icon is ready to build. Run build.cmd in that folder to test and compile. Run build.cmd test-ui for the simulated window test. Tests.cs covers all ordered matchups with synthetic rosters using the civ and civName pairs observed in public AoE2 Companion match history. Scout prefers the civ key, falls back to civName and maps Maya to Mayans and Inca to Incas. Unresolved picks remain pending. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
+The compiler embeds catalog.json and trees.json in Scout.exe. Scout.ico contains nine sizes of the original shield design. To regenerate it from Scout.svg, run node icon.cjs with sharp installed. The included icon is ready to build. Tests.cs covers all ordered matchups with synthetic rosters using the civ and civName pairs observed in public AoE2 Companion match history. Scout prefers the civ key, falls back to civName and maps Maya to Mayans and Inca to Incas. Unresolved picks remain pending. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
 
 Run python import_catalog.py followed by python import_trees.py to regenerate catalog.json and trees.json from the pinned source before rebuilding. To update, review new IDs, aliases and regional lines, change the revision and source hashes, update the displayed revision, review the catalog diff and rerun tests. See PLAN.md for the original roadmap.
 

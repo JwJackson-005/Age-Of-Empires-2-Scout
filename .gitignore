@@ -1,1 +1,9 @@
 *.exe
+*.pdb
+.vs/
+bin/
+obj/
+node_modules/
+__pycache__/
+*.pfx
+*.p12
