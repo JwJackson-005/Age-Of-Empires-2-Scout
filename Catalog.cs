@@ -13,12 +13,12 @@ public class Catalog {
     public string Revision;
     public string[] Lines;
     public Dictionary<string, Card> Cards;
-    static readonly Lazy<Catalog> embedded=new Lazy<Catalog>(ReadEmbedded);
-    public static Catalog Load() {return embedded.Value;}
+    static readonly Lazy<Catalog> embeddedCatalog=new Lazy<Catalog>(ReadEmbedded);
+    public static Catalog Load() {return embeddedCatalog.Value;}
     static Catalog ReadEmbedded() {
         using(var input=typeof(Catalog).Assembly.GetManifestResourceStream("catalog.json"))
-        using(var reader=new StreamReader(input)) {
-            return new JavaScriptSerializer().Deserialize<Catalog>(reader.ReadToEnd());
+        using(var catalogReader=new StreamReader(input)) {
+            return new JavaScriptSerializer().Deserialize<Catalog>(catalogReader.ReadToEnd());
         }
     }
     public string Name(string input) {

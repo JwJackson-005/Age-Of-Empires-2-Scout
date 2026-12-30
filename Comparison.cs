@@ -7,12 +7,12 @@ class Comparison : Panel {
     Card leftCard, rightCard;
     internal Card LeftCard {get {return leftCard;}}
     internal Card RightCard {get {return rightCard;}}
-    bool details;
-    string firstCivilization, secondCivilization;
-    readonly Font heading=new Font("Segoe UI",9,FontStyle.Bold);
-    readonly Font body=new Font("Segoe UI",11);
+    bool showUnitLines;
+    string localCivilizationName, opponentCivilizationName;
+    readonly Font headingFont=new Font("Segoe UI",9,FontStyle.Bold);
+    readonly Font bodyFont=new Font("Segoe UI",11);
     readonly Color mint=Color.FromArgb(111,226,192),gold=Color.FromArgb(255,201,119);
-    const TextFormatFlags flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl;
+    const TextFormatFlags textFlags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl;
     public Comparison(Catalog catalog) {
         this.catalog = catalog;
         DoubleBuffered=true; AutoScroll=true; TabStop=true;
@@ -20,81 +20,81 @@ class Comparison : Panel {
         ResizeRedraw=true;
     }
     protected override void Dispose(bool disposing) {
-        if(disposing){heading.Dispose();body.Dispose();}
+        if(disposing){headingFont.Dispose();bodyFont.Dispose();}
         base.Dispose(disposing);
     }
-    public void Display(string x,string y,bool full) {
-        if(firstCivilization == x && secondCivilization == y && full==details)return;
-        firstCivilization = x;
-        secondCivilization = y;
-        details = full;
-        leftCard = catalog.Find(x);
-        rightCard = catalog.Find(y);
+    public void Display(string localCivilization,string opponentCivilization,bool showDetails) {
+        if(localCivilizationName == localCivilization && opponentCivilizationName == opponentCivilization && showDetails==showUnitLines)return;
+        localCivilizationName = localCivilization;
+        opponentCivilizationName = opponentCivilization;
+        showUnitLines = showDetails;
+        leftCard = catalog.Find(localCivilization);
+        rightCard = catalog.Find(opponentCivilization);
         AutoScrollPosition=Point.Empty;
         Invalidate();
     }
-    protected override void OnScroll(ScrollEventArgs e) {base.OnScroll(e);Invalidate();}
-    protected override void OnMouseWheel(MouseEventArgs e) {base.OnMouseWheel(e);Invalidate();}
-    int width,y;
-    void TextLine(Graphics g,string text,int x,int h,Font f,Color color) {
-        TextRenderer.DrawText(g,text,f,new Rectangle(x,y+AutoScrollPosition.Y,width-30,h),color,flags);
+    protected override void OnScroll(ScrollEventArgs eventArgs) {base.OnScroll(eventArgs);Invalidate();}
+    protected override void OnMouseWheel(MouseEventArgs eventArgs) {base.OnMouseWheel(eventArgs);Invalidate();}
+    int columnWidth,rowTop;
+    void TextLine(Graphics graphics,string text,int leftPixels,int heightPixels,Font font,Color color) {
+        TextRenderer.DrawText(graphics,text,font,new Rectangle(leftPixels,rowTop+AutoScrollPosition.Y,columnWidth-30,heightPixels),color,textFlags);
     }
     int HeightOf(string text) {
-        return TextRenderer.MeasureText(text,body,new Size(width-30,10000),flags).Height+4;
+        return TextRenderer.MeasureText(text,bodyFont,new Size(columnWidth-30,10000),textFlags).Height+4;
     }
-    void Row(Graphics g,string title,Func<Card,string> get) {
-        string leftText = leftCard == null ? "—" : get(leftCard);
-        string rightText = rightCard == null ? "—" : get(rightCard);
-        int h=Math.Max(HeightOf(leftText),HeightOf(rightText));
+    void Row(Graphics graphics,string title,Func<Card,string> selectCardText) {
+        string leftText = leftCard == null ? "—" : selectCardText(leftCard);
+        string rightText = rightCard == null ? "—" : selectCardText(rightCard);
+        int rowHeight=Math.Max(HeightOf(leftText),HeightOf(rightText));
         if(title!="") {
-            TextLine(g,title,14,21,heading,mint);
-            TextLine(g,title,width+14,21,heading,gold);
-            y+=21;
+            TextLine(graphics,title,14,21,headingFont,mint);
+            TextLine(graphics,title,columnWidth+14,21,headingFont,gold);
+            rowTop+=21;
         }
-        TextLine(g,leftText,14,h,body,Color.WhiteSmoke);
-        TextLine(g,rightText,width+14,h,body,Color.WhiteSmoke);
-        y+=h+10;
+        TextLine(graphics,leftText,14,rowHeight,bodyFont,Color.WhiteSmoke);
+        TextLine(graphics,rightText,columnWidth+14,rowHeight,bodyFont,Color.WhiteSmoke);
+        rowTop+=rowHeight+10;
     }
-    protected override void OnPaint(PaintEventArgs e) {
-        base.OnPaint(e);
-        var g=e.Graphics;
-        width=(Width-SystemInformation.VerticalScrollBarWidth)/2;
-        if(width<60)return;
-        y=13;
-        using(var pen=new Pen(Color.FromArgb(53,70,90)))g.DrawLine(pen,width,0,width,Height);
+    protected override void OnPaint(PaintEventArgs eventArgs) {
+        base.OnPaint(eventArgs);
+        var graphics=eventArgs.Graphics;
+        columnWidth=(Width-SystemInformation.VerticalScrollBarWidth)/2;
+        if(columnWidth<60)return;
+        rowTop=13;
+        using(var pen=new Pen(Color.FromArgb(53,70,90)))graphics.DrawLine(pen,columnWidth,0,columnWidth,Height);
         if(leftCard == null && rightCard == null) {
-            TextLine(g,"Select your civilization above.",14,74,body,mint);
-            TextLine(g,"Choose an opponent or wait for a match.",width+14,74,body,gold);
-            y+=85;
-        } else if (!details) {
-            DrawOverview(g);
+            TextLine(graphics,"Select your civilization above.",14,74,bodyFont,mint);
+            TextLine(graphics,"Choose an opponent or wait for a match.",columnWidth+14,74,bodyFont,gold);
+            rowTop+=85;
+        } else if (!showUnitLines) {
+            DrawOverview(graphics);
         } else {
-            DrawUnitLines(g);
+            DrawUnitLines(graphics);
         }
-        if(AutoScrollMinSize.Height!=y) AutoScrollMinSize=new Size(0,y);
+        if(AutoScrollMinSize.Height!=rowTop) AutoScrollMinSize=new Size(0,rowTop);
     }
 
-    void DrawOverview(Graphics g) {
-        Row(g,"CIVILIZATION BONUSES",c=>c.Bonuses);
-        Row(g,"TEAM BONUS",c=>c.Team);
-        Row(g,"UNIQUE UNITS",c=>c.Units);
-        Row(g,"MISSING BLACKSMITH UPGRADES",c=>c.Smith);
-        Row(g,"MISSING UNIT UPGRADES",c=>c.Gaps);
-        Row(g,"UNAVAILABLE LINES",c=>c.Absent);
-        Row(g,"UNIQUE TECHNOLOGIES",c=>c.Unique);
-        Row(g,"OTHER MISSING TECHNOLOGIES",c=>c.Other);
+    void DrawOverview(Graphics graphics) {
+        Row(graphics,"CIVILIZATION BONUSES",card=>card.Bonuses);
+        Row(graphics,"TEAM BONUS",card=>card.Team);
+        Row(graphics,"UNIQUE UNITS",card=>card.Units);
+        Row(graphics,"MISSING BLACKSMITH UPGRADES",card=>card.Smith);
+        Row(graphics,"MISSING UNIT UPGRADES",card=>card.Gaps);
+        Row(graphics,"UNAVAILABLE LINES",card=>card.Absent);
+        Row(graphics,"UNIQUE TECHNOLOGIES",card=>card.Unique);
+        Row(graphics,"OTHER MISSING TECHNOLOGIES",card=>card.Other);
     }
 
-    void DrawUnitLines(Graphics g) {
-        Row(g,"HIGHEST UNIT BY LINE",c=>"Regional alternatives shown where available");
-        for(int i=0;i<catalog.Lines.Length;i++) {
-            Row(g,"",c=>catalog.Lines[i]+"   /   "+c.Caps[i]);
+    void DrawUnitLines(Graphics graphics) {
+        Row(graphics,"HIGHEST UNIT BY LINE",card=>"Regional alternatives shown where available");
+        for(int lineIndex=0;lineIndex<catalog.Lines.Length;lineIndex++) {
+            Row(graphics,"",card=>catalog.Lines[lineIndex]+"   /   "+card.Caps[lineIndex]);
         }
-        Row(g,"SELECTED REGIONAL UNITS",c=>c.Regional);
-        string[] labels={"Melee attack","Ranged attack","Infantry armor","Cavalry armor","Archer armor"};
-        for(int i=0;i<labels.Length;i++) {
-            Row(g,i==0?"MISSING BLACKSMITH UPGRADES":"",c=>labels[i]+"   /   "+c.Armor[i]);
+        Row(graphics,"SELECTED REGIONAL UNITS",card=>card.Regional);
+        string[] blacksmithLabels={"Melee attack","Ranged attack","Infantry armor","Cavalry armor","Archer armor"};
+        for(int blacksmithIndex=0;blacksmithIndex<blacksmithLabels.Length;blacksmithIndex++) {
+            Row(graphics,blacksmithIndex==0?"MISSING BLACKSMITH UPGRADES":"",card=>blacksmithLabels[blacksmithIndex]+"   /   "+card.Armor[blacksmithIndex]);
         }
-        Row(g,"OTHER MISSING TECHNOLOGIES",c=>c.Other);
+        Row(graphics,"OTHER MISSING TECHNOLOGIES",card=>card.Other);
     }
 }

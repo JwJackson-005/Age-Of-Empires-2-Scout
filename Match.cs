@@ -83,11 +83,11 @@ public class Match {
     }
 
     static Row[] Rows(Row row, string key) {
-        object value;
-        if (!row.TryGetValue(key, out value) || !(value is object[])) {
+        object rowValue;
+        if (!row.TryGetValue(key, out rowValue) || !(rowValue is object[])) {
             throw new FormatException(key);
         }
-        return ((object[])value).Cast<Row>().ToArray();
+        return ((object[])rowValue).Cast<Row>().ToArray();
     }
 
     static Row Parse(string json) {

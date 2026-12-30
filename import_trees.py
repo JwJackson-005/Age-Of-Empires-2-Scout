@@ -60,17 +60,17 @@ def diagram(civilization: str):
 
     for building in tree['buildings']:
         age = building['age_id'] - 1
-        count = building_counts_by_age[age]
-        all_buildings.append(entry(building, count // 2, age * 2 + count % 2))
+        buildings_in_age = building_counts_by_age[age]
+        all_buildings.append(entry(building, buildings_in_age // 2, age * 2 + buildings_in_age % 2))
         building_counts_by_age[age] += 1
 
         nodes = []
         grid = building['grid']
-        for row, slots in enumerate(grid):
-            for column, key in enumerate(slots):
-                if not key:
+        for row, row_slots in enumerate(grid):
+            for column, node_key in enumerate(row_slots):
+                if not node_key:
                     continue
-                node = node_index[key]
+                node = node_index[node_key]
                 parent_row = find_parent_row(grid, node_index, node, column, row)
                 assert node['age_id'] == row // 2 + 1
                 nodes.append(entry(node, column, row, parent_row))

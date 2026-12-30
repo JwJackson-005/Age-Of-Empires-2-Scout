@@ -55,19 +55,19 @@ def tech(tech_id: int) -> str:
 
 def card(civilization):
     text = html.unescape(localized_strings[str(civilization['help_string_id'])]).replace('<br>', '\n')
-    parts = re.split(r'<b>(?:Unique Units?|Unique Techs|Team Bonus):</b>', text)
-    intro, units, techs, team = [
+    description_sections = re.split(r'<b>(?:Unique Units?|Unique Techs|Team Bonus):</b>', text)
+    intro_section, units, techs, team = [
         '\n'.join(line.strip() for line in part.splitlines() if line.strip())
-        for part in parts
+        for part in description_sections
     ]
-    role, bonuses = intro.split('\n', 1)
-    assert all([role, bonuses, units, techs, team]) and '<' not in ''.join(parts)
+    role, bonuses = intro_section.split('\n', 1)
+    assert all([role, bonuses, units, techs, team]) and '<' not in ''.join(description_sections)
 
     available_units = set(civilization['Unit'])
     available_techs = set(civilization['Tech'])
-    caps = []
-    gaps = []
-    absent = []
+    highest_available_units = []
+    missing_unit_upgrades = []
+    unavailable_unit_lines = []
     for line_name, standard_ids in UNIT_LINES.items():
         # The first available regional path takes precedence over the standard line.
         upgrade_path = next(
@@ -75,16 +75,16 @@ def card(civilization):
              if available_units.intersection(variant)),
             standard_ids,
         )
-        owned_units = [unit_id for unit_id in upgrade_path if unit_id in available_units]
-        if not owned_units:
-            caps.append('No line')
-            absent.append(line_name)
+        available_units_in_line = [unit_id for unit_id in upgrade_path if unit_id in available_units]
+        if not available_units_in_line:
+            highest_available_units.append('No line')
+            unavailable_unit_lines.append(line_name)
             continue
 
-        highest_unit = owned_units[-1]
-        caps.append(unit(highest_unit))
+        highest_unit = available_units_in_line[-1]
+        highest_available_units.append(unit(highest_unit))
         missing_upgrades = upgrade_path[upgrade_path.index(highest_unit) + 1:]
-        gaps.extend(unit(unit_id) for unit_id in missing_upgrades)
+        missing_unit_upgrades.extend(unit(unit_id) for unit_id in missing_upgrades)
 
     def missing(tech_ids):
         return ', '.join(tech(tech_id) for tech_id in tech_ids if tech_id not in available_techs) or 'None'
@@ -93,8 +93,8 @@ def card(civilization):
         Role=role, Bonuses=bonuses, Units=units, Unique=techs, Team=team,
         Smith=missing(sum(BLACKSMITH_LINES, [])),
         Armor=[missing(tech_ids) for tech_ids in BLACKSMITH_LINES],
-        Other=missing(OTHER_TECH_IDS), Caps=caps, Gaps=', '.join(gaps) or 'None',
-        Absent=', '.join(absent) or 'None',
+        Other=missing(OTHER_TECH_IDS), Caps=highest_available_units, Gaps=', '.join(missing_unit_upgrades) or 'None',
+        Absent=', '.join(unavailable_unit_lines) or 'None',
         Regional=', '.join(unit(unit_id) for unit_id in REGIONAL_UNIT_IDS if unit_id in available_units) or '—',
     )
 
