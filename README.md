@@ -14,7 +14,7 @@ Extract the ZIP to a permanent folder and run **Scout.exe** on Windows 10 or 11 
 
 ## Tech trees
 
-Choose **Your tree** or **Opponent tree** to see the selected civilization offline. Each side remembers its own building. Use the building dropdown to switch branches or select **All buildings**. Ages run from top to bottom. Arrows connect upgrades in the same column. Red crosses mark unavailable entries. Scroll sideways on wider branches such as University. The diagram shows standard availability, not live research. **Open full tree online** opens the corresponding civilization on aoe2techtree.net in your default browser.
+Choose **Your tree** or **Opponent tree** to see the selected civilization offline. Each side remembers its own building. Use the building dropdown to switch branches or select **All buildings**. Ages run from top to bottom. Arrows connect upgrades in the same column. Red crosses mark unavailable entries. Use Prev and Next to change buildings. On wide branches such as University, use Left and Right above the chart or Shift + mouse wheel to move one column at a time. Age labels stay fixed. The diagram shows standard availability, not live research. **Open full tree online** opens the corresponding civilization on aoe2techtree.net in your default browser.
 
 ## Data scope
 

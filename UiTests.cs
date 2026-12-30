@@ -80,7 +80,26 @@ partial class Scout {
                     img.Save("tree.png");
                 }
             }
-            int total=0;
+            w.yours.previous.PerformClick();
+            if(w.yours.previous.Enabled || w.yours.Page.Title!="Archery Range")throw new Exception("first building");
+            w.yours.next.PerformClick();
+            if(w.yours.Page.Title!="Barracks")throw new Exception("next building");
+            w.yours.SelectPage(6);
+            w.yours.forward.PerformClick();
+            if(w.yours.FirstColumn!=1 || !w.yours.back.Enabled) throw new Exception("pan right");
+            w.theirTab.PerformClick();
+            w.theirs.SelectPage(6);
+            w.theirs.forward.PerformClick();w.theirs.forward.PerformClick();
+            w.yourTab.PerformClick();
+            if(w.yours.FirstColumn!=1 || w.theirs.FirstColumn!=2)throw new Exception("independent positions");
+            if(Environment.GetEnvironmentVariable("SCOUT_CAPTURE")!=null) {
+                using(var img=new Bitmap(w.ClientSize.Width,w.ClientSize.Height)) {
+                    w.CaptureWindow(img);img.Save("navigation.png");
+                }
+            }
+            w.yours.back.PerformClick();
+            if(w.yours.FirstColumn!=0 || w.yours.back.Enabled)throw new Exception("pan left");
+            int total=0,wide=0;
             foreach(var pair in Branch.Load()) {
                 w.left.SelectedItem=pair.Key;
                 w.right.SelectedItem=pair.Key;
@@ -88,10 +107,19 @@ partial class Scout {
                 for(int j=0;j<pair.Value.Length;j++){
                     w.yours.SelectPage(j);
                     if(w.yours.Page.Title!=pair.Value[j].Title)throw new Exception("page mismatch");
+                    if(w.yours.forward.Visible) {
+                        wide++;
+                        int steps=0;
+                        while(w.yours.forward.Enabled && ++steps<=30)w.yours.forward.PerformClick();
+                        int columns=0;
+                        foreach(var n in w.yours.Page.Nodes)columns=Math.Max(columns,n.X+1);
+                        if(steps!=columns-6 || w.yours.FirstColumn!=steps)throw new Exception("last column");
+                    }
                     total+=w.yours.Page.Nodes.Length;
                 }
             }
-            if(total!=9738)throw new Exception("tree coverage");
+            Console.WriteLine("PASS left/right, building navigation, independent positions and "+wide+" wide branches");
+            if(wide==0 || total!=9738)throw new Exception("tree coverage");
             Console.WriteLine("PASS both trees for 56 civilizations and "+total+" entries");
             w.tab.PerformClick();
             w.board.Height=340;

@@ -31,17 +31,54 @@ class TechTree : Panel {
     readonly Label info=new Label();
     readonly Button web=new Button();
     readonly Diagram chart=new Diagram();
+    internal readonly Button previous=new Button(),next=new Button(),back=new Button(),forward=new Button();
+    readonly Label range=new Label();
+    internal int FirstColumn {get {return chart.First;}}
+    void Nav(Button button,string title,int x,int y,int width,Action action) {
+        button.SetBounds(x,y,width,30);
+        button.Text=title;
+        button.FlatStyle=FlatStyle.Flat;
+        button.FlatAppearance.BorderSize=0;
+        button.BackColor=Color.FromArgb(42,63,84);
+        button.ForeColor=Color.White;
+        button.Click+=(sender,args)=>action();
+        Controls.Add(button);
+    }
+    void UpdateNavigation() {
+        previous.Enabled=buildings.SelectedIndex>0;
+        next.Enabled=buildings.SelectedIndex>=0 && buildings.SelectedIndex+1<buildings.Items.Count;
+        back.Visible=forward.Visible=range.Visible=chart.Limit>0;
+        back.Enabled=chart.First>0;
+        forward.Enabled=chart.First<chart.Limit;
+        range.Text=String.Format("Columns {0}–{1} of {2}",chart.First+1,chart.First+chart.VisibleCount,chart.Count);
+    }
     internal string Civ {get;private set;}
     internal Branch Page {get {return buildings.SelectedItem as Branch;}}
     internal void SelectPage(int i) {buildings.SelectedIndex=i;}
     public TechTree() {
         BackColor=Color.FromArgb(23,35,51);
-        buildings.SetBounds(12,10,210,30);
+        Nav(previous,"‹  Prev",10,6,72,()=>buildings.SelectedIndex--);
+        buildings.SetBounds(90,9,185,30);
+        Nav(next,"Next  ›",283,6,72,()=>buildings.SelectedIndex++);
+        Nav(back,"← Left",555,42,76,()=>chart.MoveColumns(-1));
+        Nav(forward,"Right →",814,42,76,()=>chart.MoveColumns(1));
+        range.SetBounds(632,42,181,30);
+        range.TextAlign=ContentAlignment.MiddleCenter;
+        range.ForeColor=Color.WhiteSmoke;
+        Controls.Add(range);
+        chart.Changed=UpdateNavigation;
+        string[] keys={"●  Unit","◆  Technology","■  Building","×  Unavailable"};
+        Color[] colors={Color.FromArgb(99,228,193),Color.FromArgb(255,201,119),Color.FromArgb(147,191,255),Color.FromArgb(248,146,145)};
+        for(int i=0;i<4;i++) {
+            var legend=new Label {Text=keys[i],ForeColor=colors[i],TextAlign=ContentAlignment.MiddleCenter};
+            legend.SetBounds(4+i*131,42,131,30);
+            Controls.Add(legend);
+        }
         buildings.DropDownStyle=ComboBoxStyle.DropDownList;
         buildings.DisplayMember="Title";
         buildings.MaxDropDownItems=18;
         buildings.SelectedIndexChanged+=(s,e)=>RenderPage();
-        info.SetBounds(234,5,484,34);
+        info.SetBounds(365,1,348,40);
         info.TextAlign=ContentAlignment.MiddleLeft;
         info.ForeColor=Color.WhiteSmoke;
         web.SetBounds(720,6,170,32);
@@ -57,7 +94,7 @@ class TechTree : Panel {
             catch(System.ComponentModel.Win32Exception){MessageBox.Show(url,"Open in your browser");}
         };
         Controls.AddRange(new Control[]{buildings,info,web,chart});
-        Resize+=(s,e)=>chart.SetBounds(0,45,Width,Math.Max(0,Height-45));
+        Resize+=(s,e)=>chart.SetBounds(0,78,Width,Math.Max(0,Height-78));
     }
     public void SetCiv(string name) {
         if(name==Civ && buildings.Items.Count>0)return;
@@ -86,6 +123,14 @@ class TechTree : Panel {
         readonly Color unit=Color.FromArgb(99,228,193),tech=Color.FromArgb(255,201,119),
             missing=Color.FromArgb(248,146,145),building=Color.FromArgb(147,191,255);
         int step,cell;
+        public Action Changed;
+        public int First,Count,VisibleCount;
+        public int Limit {get {return Count-VisibleCount;}}
+        public void MoveColumns(int delta) {
+            First=Math.Max(0,Math.Min(Limit,First+delta));
+            if(Changed!=null)Changed();
+            Invalidate();
+        }
         const int start=102;
         public Diagram() {
             DoubleBuffered=true;AutoScroll=true;TabStop=true;ResizeRedraw=true;
@@ -96,19 +141,28 @@ class TechTree : Panel {
             base.Dispose(disposing);
         }
         public void ShowBranch(Branch value) {
-            page=value;
+            page=value; First=0;
             AutoScrollPosition=Point.Empty;
             LayoutGrid();
             Invalidate();
         }
         void LayoutGrid() {
-            int count=page==null?1:page.Nodes.Max(n=>n.X)+1;
-            cell=Math.Max(126,Math.Min(194,(Width-start-20)/count));
-            step=Math.Max(58,(Height-54)/8);
-            AutoScrollMinSize=page==null?Size.Empty:new Size(start+count*cell,34+step*8);
+            Count=page==null?0:page.Nodes.Max(n=>n.X)+1;
+            int space=Math.Max(1,Width-start-SystemInformation.VerticalScrollBarWidth-4);
+            VisibleCount=Math.Min(Count,Math.Max(1,space/126));
+            cell=Math.Min(194,space/Math.Max(1,VisibleCount));
+            step=Math.Max(58,Height/8);
+            AutoScrollMinSize=page==null?Size.Empty:new Size(0,step*8);
+            MoveColumns(0);
         }
         protected override void OnScroll(ScrollEventArgs e){base.OnScroll(e);Invalidate();}
-        protected override void OnMouseWheel(MouseEventArgs e){base.OnMouseWheel(e);Invalidate();}
+        protected override void OnMouseWheel(MouseEventArgs e){
+            if(Limit>0 && ((ModifierKeys & Keys.Shift)!=0 || !VerticalScroll.Visible)) {
+                MoveColumns(-Math.Sign(e.Delta));
+                var handled=e as HandledMouseEventArgs;
+                if(handled!=null)handled.Handled=true;
+            } else {base.OnMouseWheel(e);Invalidate();}
+        }
         void Print(Graphics g,string text,Rectangle r,Color color,Font font) {
             TextRenderer.DrawText(g,text,font,r,color,TextFormatFlags.NoPrefix|TextFormatFlags.HorizontalCenter|
                 TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak|TextFormatFlags.NoPadding);
@@ -117,24 +171,18 @@ class TechTree : Panel {
             base.OnPaint(e);
             if(page==null)return;
             var g=e.Graphics;
-            int ox=AutoScrollPosition.X,oy=AutoScrollPosition.Y;
-            int wide=Math.Max(Width,AutoScrollMinSize.Width);
-            Print(g,"●  Unit",new Rectangle(ox+8,oy,88,30),unit,label);
-            Print(g,"◆  Technology",new Rectangle(ox+98,oy,126,30),tech,label);
-            Print(g,"■  Building",new Rectangle(ox+228,oy,108,30),building,label);
-            Print(g,"×  Unavailable",new Rectangle(ox+340,oy,135,30),missing,label);
-            if(wide>ClientSize.Width)Print(g,"Scroll right for more  →",new Rectangle(ox+610,oy,240,30),Color.WhiteSmoke,small);
+            int ox=-First*cell,oy=AutoScrollPosition.Y-34;
             for(int i=0;i<4;i++) {
                 int top=oy+34+2*i*step;
                 using(var fill=new SolidBrush(i%2==0?Color.FromArgb(15,26,41):Color.FromArgb(19,31,48)))
-                    g.FillRectangle(fill,ox,top,wide,step*2);
-                Print(g,ages[i]+"\nAge",new Rectangle(ox,top,start,2*step),Color.LightSteelBlue,label);
+                    g.FillRectangle(fill,0,top,Width,step*2);
+                Print(g,ages[i]+"\nAge",new Rectangle(0,top,start,2*step),Color.LightSteelBlue,label);
             }
             // The building occupies the first slot in its age. Link the first
             // row of units and research to that root, then draw upgrade chains.
             int rootRow=2*page.Age;
             if(rootRow>=0 && page.Nodes.Min(n=>n.Y)>rootRow) {
-                int center=ox+start+(page.Nodes.Max(n=>n.X)+1)*cell/2;
+                int center=start+VisibleCount*cell/2;
                 int top=oy+34+rootRow*step+7;
                 int rootWidth=Math.Min(194,cell);
                 var box=new Rectangle(center-rootWidth/2,top,rootWidth,step-14);
@@ -142,6 +190,7 @@ class TechTree : Panel {
                 using(var pen=new Pen(building,1)) {
                     g.DrawRectangle(pen,box);
                     foreach(var child in page.Nodes.Where(n=>n.Y==rootRow+1)) {
+                        if(child.X<First || child.X>=First+VisibleCount)continue;
                         int mid=ox+start+child.X*cell+cell/2;
                         g.DrawLine(pen,center,box.Bottom,center,box.Bottom+7);
                         g.DrawLine(pen,center,box.Bottom+7,mid,box.Bottom+7);
@@ -151,6 +200,7 @@ class TechTree : Panel {
                 Print(g,(page.Missing?"× ":"■ ")+page.Title,box,page.Missing?missing:building,label);
             }
             foreach(var n in page.Nodes) {
+                if(n.X<First || n.X>=First+VisibleCount)continue;
                 int x=ox+start+cell*n.X+5,y=oy+34+n.Y*step+7,w=cell-10,h=step-14;
                 var accent=n.Missing?missing:n.Kind=="Tech"?tech:n.Kind=="Unit"?unit:building;
                 if(n.Parent>=0) {
