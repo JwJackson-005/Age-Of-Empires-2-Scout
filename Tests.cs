@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 class Tests {
     static void Check(bool ok,string title) {
         if(!ok) throw new Exception(title);
@@ -26,6 +27,23 @@ class Tests {
         Check(s.Apply(read(next+","+row)) && !s.Apply(a) && s.Current.Id=="2","next match and out-of-order response");
         Check(!s.Apply(null) && s.Current==null,"clear");
         Check(Match.Profile("{\"profiles\":[{\"profileId\":123}]}")=="123","Steam mapping");
+        var db=Catalog.Load();
+        Check(db.Cards.Count==56 && db.Cards.Values.All(c=>c.Caps.Length==11 && c.Armor.Length==5 &&
+            new[]{c.Role,c.Bonuses,c.Units,c.Unique,c.Team,c.Smith,c.Other,c.Gaps,c.Absent}.All(v=>!String.IsNullOrWhiteSpace(v))),"complete catalog");
+        int count=0;
+        foreach(var x in db.Cards.Keys) foreach(var y in db.Cards.Keys) {
+            var pair=read(row.Replace("franks",y.ToLowerInvariant()).Replace("Britons",x));
+            if(db.Find(pair.You)!=db.Cards[x] || db.Find(pair.Enemy)!=db.Cards[y]) throw new Exception(x+" / "+y);
+            count++;
+        }
+        Check(count==3136,"all 3,136 ordered pairs through match parser and catalog");
+        Check(db.Find("Pending")==null && db.Find("unlisted")==null,"no invented data");
+        Check(db.Find("Britons").Gaps.Contains("Paladin") && !db.Find("Britons").Smith.Contains("Bracer")
+            && db.Find("Franks").Gaps.Contains("Arbalester") && db.Find("Franks").Smith.Contains("Bracer"),"British and Frankish gaps");
+        Check(db.Find("Persians").Caps[6]=="Savar" && !db.Find("Persians").Gaps.Contains("Paladin")
+            && db.Find("Poles").Caps[5]=="Winged Hussar" && db.Find("Romans").Caps[0]=="Legionary","regional variants");
+        Check(db.Find("Turks").Gaps.Contains("Pikeman") && db.Find("Turks").Gaps.Contains("Halberdier")
+            && db.Find("Turks").Gaps.Contains("Elite Skirmisher"),"multi-tier gaps");
         if(args.Length>0) Check(Match.Read(File.ReadAllText(args[0]),"196240",new DateTime(2026,12,17,19,32,0,DateTimeKind.Utc))==null,"public history");
     }
 }

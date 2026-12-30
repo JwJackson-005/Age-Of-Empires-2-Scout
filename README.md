@@ -1,16 +1,33 @@
-# Scout · Step 1 Windows test build
+# Scout · AoE II DE companion
 
-Extract the ZIP to a permanent folder and run **Scout.exe** on Windows 10 or 11 with .NET Framework 4.8. The executable is unsigned. No administrator rights, Mono installation or game modification required.
+Extract the ZIP to a permanent folder and run **Scout.exe** on Windows 10 or 11 with .NET Framework 4.8. The executable is unsigned. The full English catalog is embedded. No installer, administrator access, Python or game modification is needed.
 
-1. Click **Preview** to check the example pairing. Click again to clear it. Drag the window to your preferred display. Scout remembers the monitor and centers itself when reopened.
-2. Leave the field blank for Steam, or paste the numeric AoE profile ID from your player profile URL and click **Save**. SteamID64 and AoE profile ID are different. While AoE2DE_s.exe runs, Scout sends the Steam ID for automatic lookup and the AoE profile ID for match queries to data.aoe2companion.com. The profile ID displayed in the status line should be yours.
-3. Optionally enable **Start with Windows**. Close the window to keep watching in the tray. Double-click the information icon to restore or right-click to quit. Disable startup before moving or deleting the executable.
-4. Start a standard online 1v1. Scout checks for the game every five seconds and queries the service about every 15 seconds during play. Detection depends on the service publishing the active roster. Private, offline and team games are outside this build. Records older than six hours are ignored. An empty or incomplete roster can clear the window. Use the tray to restore it if needed.
+**Upgrading from Step 1** — Quit the old copy from the tray first. If it starts with Windows, disable that option in the old copy before moving it. Enable it in the new copy if desired.
 
-## Windows acceptance test
+## Quick test
 
-Record the loading time, first playable moment and time both picks appear. Verify correct sides, random picks, mirrors and keyboard focus. Hide mid-game and check it stays hidden. Play a second match and verify automatic reopening. Check game exit, sign-in and monitor removal. Report delays separately from wrong picks. No live Windows test has been performed in the build environment.
+1. Click **Example** for Britons versus Franks. Look for Longbowman and Throwing Axeman. Franks should lack Bracer, Britons should lack Paladin. Choose any pair in the dropdowns while offline.
+2. Select **Unit lines** and compare Persians versus Poles. Look for Savar and Winged Hussar. Scroll the center panel for the blacksmith breakdown. **Overview** returns to bonuses and gaps.
+3. Drag Scout to the desired display. Leave the AoE profile field blank for Steam or enter a numeric AoE profile ID and click **Save**. The AoE ID differs from SteamID64. **Use live** clears manual selections and displays the current detected game. Close the window to keep watching. Double-click the information icon to restore, or right-click to quit.
+4. Start a public standard 1v1. A new match replaces the example and opens Scout. Check both sides, the profile ID and whether keyboard focus stays in the game. Try a random pick, a mirror and two consecutive games. Record whether cards appear while loading or how long after play begins. If detection lags, select the civilizations manually. A manual selection during a match stays until **Use live**, saving the profile or a new match ID.
+5. Hide the window mid-game and check it stays hidden until the next match. Verify game exit, optional sign-in startup and monitor removal.
 
-## Build from source
+## Data scope
 
-Run build.cmd from an extracted folder on Windows with .NET Framework 4.8. Tests use synthetic match responses. Match.cs contains the detector and session state. Scout.cs handles Windows, networking and presentation. PLAN.md describes the two stages. The database and full cards belong to Step 2.
+This is a standard civilization reference. Availability is independent of the opponent's research, age and resources. Changes from mods, full tech tree, allied bonuses and special modes are outside the catalog. Standard bonuses can compensate for missing upgrades.
+
+The overview separates missing upgrades within a line from absent lines. Eleven land-unit categories group regional alternatives under the familiar line name. These alternatives can have different roles. Blacksmith data covers all 15 attack and armor upgrades. Other missing technologies tracks Bloodlines, Thumb Ring and Siege Engineers. This is a selected comparison, not a complete tree. The pinned data has not been independently checked against every in-game description or the installed patch.
+
+Scout checks for AoE2DE_s.exe every five seconds. During play it sends the active Steam ID for automatic mapping or uses the manually configured AoE ID, and requests match history by AoE profile ID from data.aoe2companion.com about every 15 seconds. Private, offline and team matches may require manual selection. Detection requires the service to publish an unfinished two-player roster. Incomplete responses may clear the screen. Games over six hours old are ignored.
+
+## Source and tests
+
+The source folder contains a separate copy of the embedded catalog. Run build.cmd in that folder to test and compile. Run build.cmd test-ui for the simulated window test. Tests.cs covers all ordered matchups with synthetic responses. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
+
+Run python import_catalog.py to regenerate catalog.json from the pinned source before rebuilding. To update, review new IDs, aliases and regional lines, change the revision and source hashes, update the displayed revision, review the catalog diff and rerun tests. See PLAN.md for the original roadmap.
+
+## Credits
+
+[Siege Engineers AoE2 Tech Tree](https://github.com/SiegeEngineers/aoe2techtree/tree/e56728e76b7d08301fba7b18d5f16bc8554c109a) supplied data/data.json and data/locales/en/strings.json. See TECHTREE-LICENSE.txt. Match lookup uses [AoE2 Companion](https://aoe2companion.com/), following the approach in [Insta Scout](https://github.com/aliencoded/aoe2-stats-overlay-rust).
+
+Age of Empires II © Microsoft Corporation. Scout was created under Microsoft's [Game Content Usage Rules](https://www.xbox.com/en-us/developers/rules) using assets from Age of Empires II, and it is not endorsed by or affiliated with Microsoft.

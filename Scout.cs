@@ -7,14 +7,21 @@ using System.Threading.Tasks;
 using System.Linq;
 using Microsoft.Win32;
 
-class Scout : Form {
+partial class Scout : Form {
     const string Key=@"Software\AoE2Scout";
     const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
     const string Api="https://data.aoe2companion.com/api/";
     NotifyIcon tray=new NotifyIcon();
     Timer clock=new Timer();
     Session session=new Session();
-    Label status,map,left,right,me,them;
+    Label status,map,me,them;
+    Catalog data=Catalog.Load();
+    ComboBox left,right;
+    Comparison board;
+    bool syncing,details;
+    string currentLeft,currentRight;
+    Button tab;
+    string manualId;
     TextBox profile=new TextBox();
     CheckBox startup=new CheckBox();
     string saved="",steam="",resolved="",screen="";
@@ -29,11 +36,11 @@ class Scout : Form {
             AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft };
         Controls.Add(l); return l;
     }
-    void ButtonAt(string text,int x,int y,int w,Action action) {
+    Button ButtonAt(string text,int x,int y,int w,Action action) {
         var b=new Button { Text=text,Bounds=new Rectangle(x,y,w,32),FlatStyle=FlatStyle.Flat,
             BackColor=Color.FromArgb(36,52,71),ForeColor=Color.White };
         b.FlatAppearance.BorderSize=0;
-        b.Click+=(s,e)=>action(); Controls.Add(b);
+        b.Click+=(s,e)=>action(); Controls.Add(b);return b;
     }
     void Position() {
         var target=Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==screen)
@@ -45,14 +52,47 @@ class Scout : Form {
         if(!Visible) { Position(); Show(); }
         if(WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal;
     }
+    ComboBox Picker(int x) {
+        var box=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,
+            Font=new Font("Segoe UI",15,FontStyle.Bold),MaxDropDownItems=15};
+        box.SetBounds(x,72,418,38);
+        box.Items.Add("Choose civilization");
+        box.Items.AddRange(data.Cards.Keys.OrderBy(k=>k).ToArray());
+        box.SelectedIndex=0;
+        box.SelectedIndexChanged+=(s,e)=>{
+            if(syncing)return;
+            demo=true; manualId=session.Current==null?null:session.Current.Id;
+            PaintMatch(session.Current);
+        };
+        Controls.Add(box); return box;
+    }
+    void Side(ComboBox box, Label caption,string civ,string player) {
+        string name=data.Name(civ);
+        if(!demo)box.SelectedIndex=name==null?0:box.Items.IndexOf(name);
+        var card=data.Find(box.Text);
+        caption.Text=card!=null ? (demo?"":String.IsNullOrEmpty(player)?"":player+"   ·   ")+card.Role :
+            (String.IsNullOrEmpty(civ) || demo?"Select a civilization":player+"   ·   "+civ+"   ·   No data yet");
+    }
     void PaintMatch(Match m) {
-        left.Text=m==null?"—":m.You; right.Text=m==null?"—":m.Enemy;
-        me.Text=m==null?"":m.YourName; them.Text=m==null?"":m.EnemyName;
-        map.Text=m==null?"Waiting for a 1v1":m.Map+"   ·   #"+m.Id;
+        syncing=true;
+        Side(left,me,m==null?null:m.You,m==null?"":m.YourName);
+        Side(right,them,m==null?null:m.Enemy,m==null?"":m.EnemyName);
+        syncing=false;
+        currentLeft=left.Text; currentRight=right.Text;
+        board.Display(currentLeft,currentRight,details);
+        map.Text=demo?"Manual comparison":m==null?"Waiting for a 1v1":(String.IsNullOrEmpty(m.Map)?"":m.Map+"   ·   ")+"#"+m.Id;
+    }
+    void Resume() {
+        demo=false; manualId=null; PaintMatch(session.Current);
+    }
+    void Preview() {
+        syncing=true;left.SelectedItem="Britons";right.SelectedItem="Franks";syncing=false;
+        demo=true;manualId=session.Current==null?null:session.Current.Id;
+        PaintMatch(session.Current);
     }
     Scout(bool hidden) {
         Text="Scout  /  AoE II DE"; Font=new Font("Segoe UI",10);
-        BackColor=ink; ClientSize=new Size(760,414);
+        BackColor=ink; ClientSize=new Size(920,Math.Max(510,Math.Min(860,Screen.AllScreens.Min(a=>a.WorkingArea.Height)-65)));
         FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
         StartPosition=FormStartPosition.Manual;
         using(var k=Registry.CurrentUser.CreateSubKey(Key)) {
@@ -63,24 +103,31 @@ class Scout : Form {
             screen=Screen.FromControl(this).DeviceName;
             using(var k=Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Screen",screen);
         };
-        TextAt("SCOUT    /    AGE OF EMPIRES II",28,16,355,28,11,mint);
-        map=TextAt("",390,16,344,28,11,muted);
-        TextAt("YOU",28,78,330,24,11,mint);
-        TextAt("OPPONENT",390,78,330,24,11,gold);
-        left=TextAt("",25,102,352,60,27,Color.White);
-        right=TextAt("",387,102,352,60,27,Color.White);
-        me=TextAt("",28,162,330,28,13,muted);
-        them=TextAt("",390,162,330,28,13,muted);
-        status=TextAt("Checking for Age of Empires II…",28,215,705,39,11,mint);
-        TextAt("AoE profile ID   /   Leave blank for Steam",28,269,400,26,10,muted);
-        profile.Bounds=new Rectangle(28,303,188,29); profile.Text=saved;
+        TextAt("SCOUT    /    AGE OF EMPIRES II",20,8,270,30,10,mint);
+        map=TextAt("",300,8,268,30,10,muted);
+        tab=ButtonAt("Unit lines",578,8,102,()=>{
+            details=!details;tab.Text=details?"Overview":"Unit lines";
+            board.Display(currentLeft,currentRight,details);
+        });
+        ButtonAt("Example",688,8,94,Preview);
+        ButtonAt("Use live",790,8,107,Resume);
+        TextAt("YOU",22,46,400,23,10,mint);
+        TextAt("OPPONENT",468,46,400,23,10,gold);
+        left=Picker(22);right=Picker(468);
+        me=TextAt("",22,110,425,28,10,muted);
+        them=TextAt("",468,110,425,28,10,muted);
+        int foot=ClientSize.Height-96;
+        board=new Comparison(data);
+        board.SetBounds(8,143,904,foot-145); Controls.Add(board);
+        status=TextAt("Checking for Age of Empires II…",20,foot,885,35,10,mint);
+        TextAt("AoE profile ID   /   blank for Steam",20,foot+36,227,32,10,muted);
+        profile.Bounds=new Rectangle(252,foot+39,125,29); profile.Text=saved;
         Controls.Add(profile);
-        ButtonAt("Save",225,299,78,SaveProfile);
-        ButtonAt("Preview",317,299,95,Preview);
-        startup.SetBounds(443,300,175,30); startup.ForeColor=Color.White;
+        ButtonAt("Save",385,foot+35,72,SaveProfile);
+        startup.SetBounds(490,foot+36,201,30); startup.ForeColor=Color.White;
         startup.Text="Start with Windows";
         using(var k=Registry.CurrentUser.CreateSubKey(RunKey))
-            startup.Checked=k.GetValue("AoE2Scout")!=null;
+            startup.Checked=(string)k.GetValue("AoE2Scout")=="\""+Application.ExecutablePath+"\" /tray";
         startup.CheckedChanged+=(s,e)=>{
             using(var k=Registry.CurrentUser.CreateSubKey(RunKey)) {
                 if(startup.Checked) k.SetValue("AoE2Scout","\""+Application.ExecutablePath+"\" /tray");
@@ -88,8 +135,8 @@ class Scout : Form {
             }
         };
         Controls.Add(startup);
-        ButtonAt("Hide to tray",615,299,118,Hide);
-        TextAt("Uses AoE2 Companion for Steam and profile lookups while the game runs.",28,360,705,28,10,muted);
+        ButtonAt("Hide to tray",769,foot+35,128,Hide);
+        TextAt("AoE2 Companion lookup while playing   ·   Standard tech tree  /  Siege Engineers  e56728e   ·   Availability only",20,foot+70,875,24,9,muted);
         var menu=new ContextMenuStrip();
         menu.Items.Add("Show Scout",null,(s,e)=>{Reveal(); Activate();});
         menu.Items.Add("Hide",null,(s,e)=>Hide());
@@ -98,7 +145,7 @@ class Scout : Form {
         tray.ContextMenuStrip=menu; tray.DoubleClick+=(s,e)=>{Reveal(); Activate();}; tray.Visible=true;
         FormClosing+=(s,e)=>{if(!quit && e.CloseReason==CloseReason.UserClosing){e.Cancel=true; Hide();}};
         PaintMatch(null);
-        if(!hidden) Reveal();
+        if(!hidden) {Reveal(); if(saved=="") Preview();}
         clock.Tick+=async (s,e)=>await Poll();
         clock.Interval=500; clock.Start();
     }
@@ -110,12 +157,6 @@ class Scout : Form {
         saved=p; revision++; steam=resolved=""; session=new Session();
         demo=false; PaintMatch(null); status.Text="Saved. Checking on next refresh…";
         clock.Interval=500;
-    }
-    void Preview() {
-        if(session.Current!=null) return;
-        demo=!demo;
-        PaintMatch(demo?new Match {You="Britons",Enemy="Franks",YourName="You",EnemyName="Opponent",Map="Arabia",Id="DEMO"}:null);
-        status.Text=demo?"Preview only   ·   A live match replaces this example.":"Watching for a match…";
     }
     static string Get(string path) {
         var request=(HttpWebRequest)WebRequest.Create(Api+path);
@@ -129,14 +170,22 @@ class Scout : Form {
         foreach(var p in list) p.Dispose();
         return list.Length>0;
     }
+    void AcceptMatch(Match m) {
+        bool had=session.Current!=null;
+        bool open=session.Apply(m);
+        if(open && m.Id!=manualId)demo=false;
+        PaintMatch(session.Current);
+        if(open) Reveal();
+        if(had && m==null && !demo) Hide();
+    }
     async Task Poll() {
         clock.Stop();
         int version=revision, delay=5;
         try {
             if(!Running()) {
-                if(session.Current!=null) {PaintMatch(null);Hide();}
+                if(session.Current!=null && !demo) {PaintMatch(null);Hide();}
                 session=new Session();
-                if(!demo) status.Text="Waiting for Age of Empires II DE   ·   Watching from the tray";
+                status.Text="Waiting for Age of Empires II DE   ·   Watching from the tray";
                 return;
             }
             delay=15;
@@ -146,7 +195,7 @@ class Scout : Form {
                 if(active==0) {status.Text="Steam unavailable. Enter your AoE profile ID below.";return;}
                 string sid=(76561197960265728L+(uint)active).ToString();
                 if(sid!=steam) {
-                    session=new Session(); PaintMatch(null); demo=false;
+                    session=new Session(); PaintMatch(null);
                     string found=await Task.Run(()=>Match.Profile(Get("profiles?steam_id="+sid)));
                     uint parsed;
                     if(version!=revision)return;
@@ -158,13 +207,7 @@ class Scout : Form {
             var m=await Task.Run(()=>Match.Read(Get("matches?profile_ids="+Uri.EscapeDataString(id)+"&limit=1"),id,DateTime.UtcNow));
             if(version!=revision || !Running())return;
             failures=0;
-            bool had=session.Current!=null;
-            bool open=session.Apply(m);
-            if(m!=null) demo=false;
-            if(demo)return;
-            PaintMatch(session.Current);
-            if(open) Reveal();
-            if(had && m==null) Hide();
+            AcceptMatch(m);
             status.Text=(m==null?"Watching for a 1v1":m.Pending?"Waiting for civilization picks":"Live 1v1")+
                 "   ·   Profile "+id+"   ·   Checked "+DateTime.Now.ToString("HH:mm:ss");
         } catch(Exception ex) {
