@@ -6,7 +6,7 @@ Extract the ZIP to a permanent folder and run **Scout.exe** on Windows 10 or 11 
 
 ## Quick test
 
-1. Click **Example** for Britons versus Franks. Look for Longbowman and Throwing Axeman. Franks should lack Bracer, Britons should lack Paladin. Choose any pair in the dropdowns while offline.
+1. With both selectors empty and no active game, click **Example** for Britons versus Franks. Choosing either civilization disables Example so it cannot overwrite your picks. Switching views preserves both selections. Look for Longbowman and Throwing Axeman. Franks should lack Bracer, Britons should lack Paladin. Choose any pair in the dropdowns while offline.
 2. Select **Unit lines** and compare Persians versus Poles. Look for Savar and Winged Hussar. Scroll the center panel for the blacksmith breakdown. **Overview** returns to bonuses and gaps.
 3. Drag Scout to the desired display. Leave the AoE profile field blank for Steam or enter a numeric AoE profile ID and click **Save**. The AoE ID differs from SteamID64. **Use live** clears manual selections and displays the current detected game. Close the window to keep watching. Double-click the information icon to restore, or right-click to quit.
 4. Start a public standard 1v1. A new match replaces the example and opens Scout. Check both sides, the profile ID and whether keyboard focus stays in the game. Try a random pick, a mirror and two consecutive games. Record whether cards appear while loading or how long after play begins. If detection lags, select the civilizations manually. A manual selection during a match stays until **Use live**, saving the profile or a new match ID.

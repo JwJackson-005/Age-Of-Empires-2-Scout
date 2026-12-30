@@ -5,6 +5,8 @@ using System.Windows.Forms;
 class Comparison : Panel {
     readonly Catalog data;
     Card a,b;
+    internal Card LeftCard {get {return a;}}
+    internal Card RightCard {get {return b;}}
     bool details;
     string first,second;
     readonly Font heading=new Font("Segoe UI",9,FontStyle.Bold);

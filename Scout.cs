@@ -19,8 +19,7 @@ partial class Scout : Form {
     ComboBox left,right;
     Comparison board;
     bool syncing,details;
-    string currentLeft,currentRight;
-    Button tab;
+    Button tab,example;
     string manualId;
     TextBox profile=new TextBox();
     CheckBox startup=new CheckBox();
@@ -69,7 +68,7 @@ partial class Scout : Form {
     void Side(ComboBox box, Label caption,string civ,string player) {
         string name=data.Name(civ);
         if(!demo)box.SelectedIndex=name==null?0:box.Items.IndexOf(name);
-        var card=data.Find(box.Text);
+        var card=data.Find(box.SelectedItem as string);
         caption.Text=card!=null ? (demo?"":String.IsNullOrEmpty(player)?"":player+"   ·   ")+card.Role :
             (String.IsNullOrEmpty(civ) || demo?"Select a civilization":player+"   ·   "+civ+"   ·   No data yet");
     }
@@ -78,14 +77,18 @@ partial class Scout : Form {
         Side(left,me,m==null?null:m.You,m==null?"":m.YourName);
         Side(right,them,m==null?null:m.Enemy,m==null?"":m.EnemyName);
         syncing=false;
-        currentLeft=left.Text; currentRight=right.Text;
-        board.Display(currentLeft,currentRight,details);
+        example.Enabled=m==null && left.SelectedIndex==0 && right.SelectedIndex==0;
+        RefreshCards();
         map.Text=demo?"Manual comparison":m==null?"Waiting for a 1v1":(String.IsNullOrEmpty(m.Map)?"":m.Map+"   ·   ")+"#"+m.Id;
+    }
+    void RefreshCards() {
+        board.Display(left.SelectedItem as string,right.SelectedItem as string,details);
     }
     void Resume() {
         demo=false; manualId=null; PaintMatch(session.Current);
     }
     void Preview() {
+        if(session.Current!=null || left.SelectedIndex!=0 || right.SelectedIndex!=0)return;
         syncing=true;left.SelectedItem="Britons";right.SelectedItem="Franks";syncing=false;
         demo=true;manualId=session.Current==null?null:session.Current.Id;
         PaintMatch(session.Current);
@@ -107,9 +110,9 @@ partial class Scout : Form {
         map=TextAt("",300,8,268,30,10,muted);
         tab=ButtonAt("Unit lines",578,8,102,()=>{
             details=!details;tab.Text=details?"Overview":"Unit lines";
-            board.Display(currentLeft,currentRight,details);
+            RefreshCards();
         });
-        ButtonAt("Example",688,8,94,Preview);
+        example=ButtonAt("Example",688,8,94,Preview);
         ButtonAt("Use live",790,8,107,Resume);
         TextAt("YOU",22,46,400,23,10,mint);
         TextAt("OPPONENT",468,46,400,23,10,gold);
@@ -145,7 +148,7 @@ partial class Scout : Form {
         tray.ContextMenuStrip=menu; tray.DoubleClick+=(s,e)=>{Reveal(); Activate();}; tray.Visible=true;
         FormClosing+=(s,e)=>{if(!quit && e.CloseReason==CloseReason.UserClosing){e.Cancel=true; Hide();}};
         PaintMatch(null);
-        if(!hidden) {Reveal(); if(saved=="") Preview();}
+        if(!hidden) Reveal();
         clock.Tick+=async (s,e)=>await Poll();
         clock.Interval=500; clock.Start();
     }
