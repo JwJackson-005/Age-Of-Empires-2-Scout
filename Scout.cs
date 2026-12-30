@@ -116,7 +116,7 @@ partial class Scout : Form {
     Scout(bool hidden) {
         Text="Scout  /  AoE II DE"; Font=new Font("Segoe UI",10);
         BackColor=ink; ClientSize=new Size(920,Math.Max(510,Math.Min(860,Screen.AllScreens.Min(a=>a.WorkingArea.Height)-65)));
-        FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
+        FormBorderStyle=FormBorderStyle.None; MaximizeBox=false;
         StartPosition=FormStartPosition.Manual;
         using(var k=Registry.CurrentUser.CreateSubKey(Key)) {
             saved=(string)k.GetValue("Profile",""); screen=(string)k.GetValue("Screen","");
@@ -126,14 +126,11 @@ partial class Scout : Form {
             screen=Screen.FromControl(this).DeviceName;
             using(var k=Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Screen",screen);
         };
-        TextAt("SCOUT    /    AGE OF EMPIRES II",20,8,270,30,10,mint);
-        map=TextAt("",300,8,268,30,10,muted);
+        BuildTitle();
         overview=ButtonAt("Overview",8,144,145,()=>SelectView(0));
         tab=ButtonAt("Unit lines",158,144,145,()=>SelectView(1));
         yourTab=ButtonAt("Your tree",308,144,293,()=>SelectView(2));
         theirTab=ButtonAt("Opponent tree",606,144,306,()=>SelectView(3));
-        example=ButtonAt("Example",688,8,94,Preview);
-        ButtonAt("Use live",790,8,107,Resume);
         TextAt("YOU",22,46,400,23,10,mint);
         TextAt("OPPONENT",468,46,400,23,10,gold);
         left=Picker(22);right=Picker(468);
@@ -168,7 +165,7 @@ partial class Scout : Form {
         menu.Items.Add("Show Scout",null,(s,e)=>{Reveal(); Activate();});
         menu.Items.Add("Hide",null,(s,e)=>Hide());
         menu.Items.Add("Quit",null,(s,e)=>{quit=true; tray.Dispose(); Application.Exit();});
-        tray.Text="Scout · AoE II DE"; tray.Icon=SystemIcons.Information;
+        tray.Text="Scout · AoE II DE"; tray.Icon=Crest(16);
         tray.ContextMenuStrip=menu; tray.DoubleClick+=(s,e)=>{Reveal(); Activate();}; tray.Visible=true;
         FormClosing+=(s,e)=>{if(!quit && e.CloseReason==CloseReason.UserClosing){e.Cancel=true; Hide();}};
         PaintMatch(null);

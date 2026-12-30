@@ -17,6 +17,13 @@ partial class Scout {
         using(var w=new Scout(true)) {
             w.clock.Stop();
             w.Reveal();
+            if(w.FormBorderStyle!=FormBorderStyle.None || w.Icon.Width!=32 || w.tray.Icon.Width!=16)
+                throw new Exception("title bar and icons");
+            w.closeToTray.PerformClick();
+            if(w.Visible || w.IsDisposed || !w.tray.Visible)throw new Exception("close to tray");
+            w.Reveal();
+            if(!w.Visible || w.minimize.AccessibleName!="Minimize")throw new Exception("restore");
+            Console.WriteLine("PASS title bar, icons, close to tray and restore");
             w.example.PerformClick();
             w.CheckPair("Britons","Franks");
             w.left.SelectedItem="Japanese"; w.right.SelectedItem="Mongols";

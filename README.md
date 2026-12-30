@@ -4,11 +4,15 @@ Extract the ZIP to a permanent folder and run **Scout.exe** on Windows 10 or 11 
 
 **Upgrading from Step 1** — Quit the old copy from the tray first. If it starts with Windows, disable that option in the old copy before moving it. Enable it in the new copy if desired.
 
+## Window controls
+
+Drag the blue-gray title bar to move Scout. The dash minimizes it to the taskbar. The × hides it in the system tray. Double-click the gold watchtower shield to restore Scout. Right-click the shield and choose Quit to exit. The window remains fixed in size.
+
 ## Quick test
 
 1. With both selectors empty and no active game, click **Example** for Britons versus Franks. Choosing either civilization disables Example so it cannot overwrite your picks. Switching views preserves both selections. Look for Longbowman and Throwing Axeman. Franks should lack Bracer, Britons should lack Paladin. Choose any pair in the dropdowns while offline.
 2. Select **Unit lines** and compare Persians versus Poles. Look for Savar and Winged Hussar. Scroll the center panel for the blacksmith breakdown. **Overview** returns to bonuses and gaps.
-3. Drag Scout to the desired display. Leave the AoE profile field blank for Steam or enter a numeric AoE profile ID and click **Save**. The AoE ID differs from SteamID64. **Use live** clears manual selections and displays the current detected game. Close the window to keep watching. Double-click the information icon to restore, or right-click to quit.
+3. Drag Scout to the desired display. Leave the AoE profile field blank for Steam or enter a numeric AoE profile ID and click **Save**. The AoE ID differs from SteamID64. **Use live** clears manual selections and displays the current detected game. Close the window to keep watching. Double-click the watchtower icon to restore, or right-click to quit.
 4. Start a public standard 1v1. A new match replaces the example and opens Scout. Check both sides, the profile ID and whether keyboard focus stays in the game. Try a random pick, a mirror and two consecutive games. Record whether cards appear while loading or how long after play begins. If detection lags, select the civilizations manually. A manual selection during a match stays until **Use live**, saving the profile or a new match ID.
 5. Hide the window mid-game and check it stays hidden until the next match. Verify game exit, optional sign-in startup and monitor removal.
 
@@ -26,7 +30,7 @@ Scout checks for AoE2DE_s.exe every five seconds. During play it sends the activ
 
 ## Source and tests
 
-The source folder contains a separate copy of the embedded catalog. Run build.cmd in that folder to test and compile. Run build.cmd test-ui for the simulated window test. Tests.cs covers all ordered matchups with synthetic rosters using the civ and civName pairs observed in public AoE2 Companion match history. Scout prefers the civ key, falls back to civName and maps Maya to Mayans and Inca to Incas. Unresolved picks remain pending. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
+The source folder contains a separate copy of the embedded catalog. Scout.ico contains nine sizes of the original shield design. To regenerate it from Scout.svg, run node icon.cjs with sharp installed. The included icon is ready to build. Run build.cmd in that folder to test and compile. Run build.cmd test-ui for the simulated window test. Tests.cs covers all ordered matchups with synthetic rosters using the civ and civName pairs observed in public AoE2 Companion match history. Scout prefers the civ key, falls back to civName and maps Maya to Mayans and Inca to Incas. Unresolved picks remain pending. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
 
 Run python import_catalog.py followed by python import_trees.py to regenerate catalog.json and trees.json from the pinned source before rebuilding. To update, review new IDs, aliases and regional lines, change the revision and source hashes, update the displayed revision, review the catalog diff and rerun tests. See PLAN.md for the original roadmap.
 
