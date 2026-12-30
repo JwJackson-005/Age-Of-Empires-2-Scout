@@ -35,9 +35,20 @@ class Tests {
         Check(session.Apply(readMatch(nextMatchJson+","+matchJson)) && !session.Apply(initialMatch) && session.Current.Id=="2","next match and out-of-order response");
         Check(!session.Apply(null) && session.Current==null,"clear");
         Check(Match.Profile("{\"profiles\":[{\"profileId\":123}]}")=="123","Steam mapping");
+        Check(Match.Profile("{\"profiles\":[{\"profileId\":\" 123 \"}]}") == "123", "string profile ID is trimmed");
+        Check(Match.Profile("{\"profiles\":[{\"profileId\":4294967295}]}") == "4294967295", "large numeric profile ID");
+        Check(readMatch(matchJson.Replace("\"matchId\":1", "\"matchId\":\" 1 \"")).Id == "1", "string match ID is trimmed");
         var catalog=Catalog.Load();
         Check(catalog.Cards.Count==56 && catalog.Cards.Values.All(card=>card.Caps.Length==11 && card.Armor.Length==5 &&
             new[]{card.Role,card.Bonuses,card.Units,card.Unique,card.Team,card.Smith,card.Other,card.Gaps,card.Absent}.All(cardText=>!String.IsNullOrWhiteSpace(cardText))),"complete catalog");
+        var trees = Branch.Load();
+        Check(trees.Count == catalog.Cards.Count &&
+            trees.Keys.OrderBy(civilization => civilization).SequenceEqual(catalog.Cards.Keys.OrderBy(civilization => civilization)),
+            "embedded tree keys match all 56 catalog civilizations");
+        Check(trees.Values.SelectMany(branches => branches).Sum(branch => branch.Nodes.Length) == 9738,
+            "embedded tree entry coverage");
+        Check(trees["Britons"].SelectMany(branch => branch.Nodes).Any(node => node.Name == "Longbowman" && !node.Missing),
+            "tree fields deserialize with civilization availability");
         // Observed /api/matches civ | civName | expected Scout key.
         // No player identifiers or match metadata are stored in these fixtures.
         var samples=new string[]{

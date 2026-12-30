@@ -1,7 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using System.Net;
+using System.Net.Http;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Linq;
@@ -18,6 +18,7 @@ partial class Scout : Form {
     const int RequestTimeoutMilliseconds = 9000;
     const long SteamIdBase = 76561197960265728L;
     const string Api="https://data.aoe2companion.com/api/";
+    static readonly HttpClient companionHttpClient = CreateCompanionHttpClient();
     readonly NotifyIcon trayIcon=new NotifyIcon();
     readonly Timer pollTimer=new Timer();
     Session matchSession=new Session();
@@ -236,12 +237,37 @@ partial class Scout : Form {
         statusLabel.Text = "Saved. Checking on next refresh…";
         pollTimer.Interval = InitialPollIntervalMilliseconds;
     }
-    static string Get(string path) {
-        var request=(HttpWebRequest)WebRequest.Create(Api+path);
-        request.Timeout = request.ReadWriteTimeout = RequestTimeoutMilliseconds;
-        request.UserAgent="AoE2Scout/0.1";
-        using(var response=request.GetResponse())
-        using(var reader=new System.IO.StreamReader(response.GetResponseStream())) return reader.ReadToEnd();
+    static HttpClient CreateCompanionHttpClient() {
+        var client = new HttpClient {
+            BaseAddress = new Uri(Api),
+            Timeout = TimeSpan.FromMilliseconds(RequestTimeoutMilliseconds)
+        };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("AoE2Scout/0.1");
+        return client;
+    }
+
+    static async Task<string> GetAsync(string path) {
+        using var response = await companionHttpClient.GetAsync(path).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) {
+            int? retryAfterSeconds = null;
+            if (response.Headers.TryGetValues("Retry-After", out var values) &&
+                int.TryParse(String.Join(",", values), out int seconds)) {
+                retryAfterSeconds = seconds;
+            }
+
+            throw new CompanionHttpException(response, retryAfterSeconds);
+        }
+        return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+    }
+
+    // Keep retry metadata after disposing the HTTP response.
+    sealed class CompanionHttpException : HttpRequestException {
+        public int? RetryAfterSeconds { get; }
+
+        public CompanionHttpException(HttpResponseMessage response, int? retryAfterSeconds)
+            : base("Companion lookup failed: " + response.StatusCode, null, response.StatusCode) {
+            RetryAfterSeconds = retryAfterSeconds;
+        }
     }
     static bool Running() {
         var gameProcesses=Process.GetProcessesByName("AoE2DE_s");
@@ -295,7 +321,7 @@ partial class Scout : Form {
                 if (currentSteamId != steamAccountId) {
                     matchSession = new Session();
                     PaintMatch(null);
-                    string foundProfileId = await Task.Run(() => Match.Profile(Get("profiles?steam_id=" + currentSteamId)));
+                    string foundProfileId = await Task.Run(async () => Match.Profile(await GetAsync("profiles?steam_id=" + currentSteamId)));
 
                     // Saving a different profile while the lookup is running invalidates this response.
                     if (requestedRevision != profileRevision) {
@@ -311,8 +337,8 @@ partial class Scout : Form {
                 profileId = resolvedProfileId;
             }
 
-            var match = await Task.Run(() => Match.Read(
-                Get("matches?profile_ids=" + Uri.EscapeDataString(profileId) + "&limit=1"), profileId, DateTime.UtcNow));
+            var match = await Task.Run(async () => Match.Read(
+                await GetAsync("matches?profile_ids=" + Uri.EscapeDataString(profileId) + "&limit=1"), profileId, DateTime.UtcNow));
             if (requestedRevision != profileRevision || !Running()) {
                 return;
             }
@@ -324,13 +350,9 @@ partial class Scout : Form {
             statusLabel.Text = matchStatus + "   ·   Profile " + profileId + "   ·   Checked " + DateTime.Now.ToString("HH:mm:ss");
         } catch (Exception exception) {
             delaySeconds = Math.Min(MaximumBackoffSeconds, LivePollIntervalSeconds << Math.Min(4, ++consecutiveFailures));
-            var webException = exception as WebException;
-            if (webException != null && webException.Response != null) {
-                int retryAfterSeconds;
-                if (int.TryParse(webException.Response.Headers["Retry-After"], out retryAfterSeconds)) {
-                    delaySeconds = Math.Max(delaySeconds, Math.Min(retryAfterSeconds, MaximumRetryAfterSeconds));
-                }
-                webException.Response.Close();
+            if (exception is CompanionHttpException httpException && httpException.RetryAfterSeconds.HasValue) {
+                delaySeconds = Math.Max(delaySeconds,
+                    Math.Min(httpException.RetryAfterSeconds.Value, MaximumRetryAfterSeconds));
             }
             statusLabel.Text = "Lookup failed   ·   Data may be stale   ·   Retrying in " + delaySeconds + "s";
         } finally {
@@ -346,7 +368,6 @@ partial class Scout : Form {
         bool isFirstInstance;
         using(var mutex=new System.Threading.Mutex(true,@"Local\AoE2Scout_v1",out isFirstInstance)) {
             if(!isFirstInstance){MessageBox.Show("Scout is running. Double-click its tray icon to open it.");return;}
-            ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
             Application.EnableVisualStyles();
             using(var window=new Scout(arguments.Contains("/tray"))) Application.Run();
         }

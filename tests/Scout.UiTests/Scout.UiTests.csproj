@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <StartupObject>UiTests</StartupObject>
+    <ApplicationIcon>../../Scout.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Scout.Core/Scout.Core.csproj" />
+    <!-- Preserve the existing partial-class tests without exposing private UI state in Scout. -->
+    <Compile Include="../../src/Scout/*.cs" Link="Scout/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../Scout.ico" LogicalName="Scout.ico" />
+  </ItemGroup>
+</Project>
