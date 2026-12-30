@@ -13,7 +13,9 @@ public class Catalog {
     public string Revision;
     public string[] Lines;
     public Dictionary<string, Card> Cards;
-    public static Catalog Load() {
+    static readonly Lazy<Catalog> embedded=new Lazy<Catalog>(ReadEmbedded);
+    public static Catalog Load() {return embedded.Value;}
+    static Catalog ReadEmbedded() {
         using(var input=typeof(Catalog).Assembly.GetManifestResourceStream("catalog.json"))
         using(var reader=new StreamReader(input)) {
             return new JavaScriptSerializer().Deserialize<Catalog>(reader.ReadToEnd());
@@ -23,6 +25,8 @@ public class Catalog {
         if(String.IsNullOrWhiteSpace(input)) return null;
         string key=input.Trim().Replace("_","").Replace(" ","").ToLowerInvariant();
         if(key.StartsWith("civ")) key=key.Substring(3);
+        if(key=="maya") key="mayans";
+        if(key=="inca") key="incas";
         if(key=="tupí" || key=="tupis") key="tupi";
         return Cards.Keys.FirstOrDefault(x=>x.ToLowerInvariant()==key);
     }

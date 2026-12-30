@@ -36,6 +36,15 @@ partial class Scout {
             w.AcceptMatch(m);
             Application.DoEvents();
             if(!w.Visible || w.left.SelectedIndex!=0 || w.right.Text!="Turks") throw new Exception("pending");
+            var resolved=Match.Read(@"{'matches':[{'matchId':100,'started':'2026-01-01T12:00:00Z',
+                'finished':null,'teams':[{'players':[{'profileId':7,'civ':'mayans','civName':'Maya'}]},
+                {'players':[{'profileId':8,'civ':'incas','civName':'Inca'}]}]}]}".Replace('\'','"'),
+                "7",new DateTime(2026,1,1,12,1,0,DateTimeKind.Utc));
+            resolved.Start=m.Start;
+            w.AcceptMatch(resolved);
+            w.CheckPair("Mayans","Incas");
+            if(w.yours.Civ!="Mayans" || w.theirs.Civ!="Incas")throw new Exception("Maya / Inca trees");
+            Console.WriteLine("PASS pending to Maya / Inca cards and trees");
             m.You="Goths"; w.AcceptMatch(m);
             if(w.left.Text!="Goths") throw new Exception("pick");
             w.left.SelectedItem="Celts";w.AcceptMatch(m);

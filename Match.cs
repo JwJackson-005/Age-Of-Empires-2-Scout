@@ -24,10 +24,10 @@ public class Match {
         return Field(Rows(Parse(json),"profiles").Single(),"profileId");
     }
     static string Civ(Row p) {
-        string c = Field(p,"civName");
-        if(c=="") c=Field(p,"civ");
-        if(c=="" || c.ToLowerInvariant().Contains("random") || c.ToLowerInvariant()=="unknown" || !char.IsLetter(c[0])) return Waiting;
-        return char.ToUpperInvariant(c[0])+c.Substring(1);
+        // Companion keys match the catalog even when the display name is
+        // singular or localized. Keep unresolved picks pending for the next poll.
+        var catalog=Catalog.Load();
+        return catalog.Name(Field(p,"civ")) ?? catalog.Name(Field(p,"civName")) ?? Waiting;
     }
     public static Match Read(string json,string profile,DateTime now) {
         // A newer completed game also supersedes an older orphaned live record.

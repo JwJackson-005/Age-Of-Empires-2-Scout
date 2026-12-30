@@ -26,7 +26,7 @@ Scout checks for AoE2DE_s.exe every five seconds. During play it sends the activ
 
 ## Source and tests
 
-The source folder contains a separate copy of the embedded catalog. Run build.cmd in that folder to test and compile. Run build.cmd test-ui for the simulated window test. Tests.cs covers all ordered matchups with synthetic responses. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
+The source folder contains a separate copy of the embedded catalog. Run build.cmd in that folder to test and compile. Run build.cmd test-ui for the simulated window test. Tests.cs covers all ordered matchups with synthetic rosters using the civ and civName pairs observed in public AoE2 Companion match history. Scout prefers the civ key, falls back to civName and maps Maya to Mayans and Inca to Incas. Unresolved picks remain pending. UiTests.cs exercises the display and match transitions without a running game. This build was compiled and exercised under Mono on a virtual Linux display. Windows and live matchmaking verification is pending.
 
 Run python import_catalog.py followed by python import_trees.py to regenerate catalog.json and trees.json from the pinned source before rebuilding. To update, review new IDs, aliases and regional lines, change the revision and source hashes, update the displayed revision, review the catalog diff and rerun tests. See PLAN.md for the original roadmap.
 
