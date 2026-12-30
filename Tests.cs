@@ -18,6 +18,14 @@ class Tests {
         Check(read(row.Replace("franks","random")).Pending,"random");
         Check(read(row.Replace("finished","absent"))==null,"missing finish status");
         Check(read(row.Replace("2026","2025"))==null,"stale");
+        Check(read(row.Replace("11:50", "06:00")) != null, "six-hour age boundary");
+        Check(read(row.Replace("11:50", "05:59")) == null, "older than six hours");
+        Check(read(row.Replace("11:50", "12:02")) != null, "two-minute future tolerance");
+        Check(read(row.Replace("11:50", "12:03")) == null, "too far in the future");
+        Check(read(row.Replace("\"finished\":null", "\"finished\":null,\"abandoned\":true")) == null,
+            "abandoned match");
+        Check(read(row.Replace("\"finished\":null", "\"finished\":null,\"abandoned\":false")) != null,
+            "explicitly not abandoned");
         Check(read(row.Replace("7","8"))==null,"missing self");
         Check(read(row.Replace("null","true"))==null,"finished");
         string next=row.Replace("Id\":1","Id\":2").Replace("11:50","11:55");

@@ -109,12 +109,22 @@ class TechTree : Panel {
         RenderPage();
     }
     void RenderPage() {
-        var p=Page;
-        info.Text=p==null?"Choose a civilization above to see its tree.":
-            p.Age<0?Civ+"   /   Buildings by age":
-            Civ+"   /   "+ages[p.Age]+" Age"+(p.Missing?"   /   Unavailable":
-                String.IsNullOrEmpty(p.Requires)?"":"   /   Requires "+p.Requires);
-        chart.ShowBranch(p);
+        var page = Page;
+        if (page == null) {
+            info.Text = "Choose a civilization above to see its tree.";
+        } else if (page.Age < 0) {
+            info.Text = Civ + "   /   Buildings by age";
+        } else {
+            string description = Civ + "   /   " + ages[page.Age] + " Age";
+            if (page.Missing) {
+                description += "   /   Unavailable";
+            } else if (!String.IsNullOrEmpty(page.Requires)) {
+                description += "   /   Requires " + page.Requires;
+            }
+            info.Text = description;
+        }
+
+        chart.ShowBranch(page);
     }
     class Diagram : Panel {
         Branch page;
@@ -122,7 +132,12 @@ class TechTree : Panel {
         readonly Font small=new Font("Segoe UI",9);
         readonly Color unit=Color.FromArgb(99,228,193),tech=Color.FromArgb(255,201,119),
             missing=Color.FromArgb(248,146,145),building=Color.FromArgb(147,191,255);
-        int step,cell;
+        const int AgeLabelWidth = 102;
+        const int MinimumColumnWidth = 126;
+        const int MaximumColumnWidth = 194;
+        const int MinimumRowHeight = 58;
+        const int RowsPerTree = 8;
+        int rowHeight, columnWidth;
         public Action Changed;
         public int First,Count,VisibleCount;
         public int Limit {get {return Count-VisibleCount;}}
@@ -131,7 +146,6 @@ class TechTree : Panel {
             if(Changed!=null)Changed();
             Invalidate();
         }
-        const int start=102;
         public Diagram() {
             DoubleBuffered=true;AutoScroll=true;TabStop=true;ResizeRedraw=true;
             Resize+=(s,e)=>LayoutGrid();
@@ -147,12 +161,12 @@ class TechTree : Panel {
             Invalidate();
         }
         void LayoutGrid() {
-            Count=page==null?0:page.Nodes.Max(n=>n.X)+1;
-            int space=Math.Max(1,Width-start-SystemInformation.VerticalScrollBarWidth-4);
-            VisibleCount=Math.Min(Count,Math.Max(1,space/126));
-            cell=Math.Min(194,space/Math.Max(1,VisibleCount));
-            step=Math.Max(58,Height/8);
-            AutoScrollMinSize=page==null?Size.Empty:new Size(0,step*8);
+            Count = page == null ? 0 : page.Nodes.Max(node => node.X) + 1;
+            int availableWidth = Math.Max(1, Width - AgeLabelWidth - SystemInformation.VerticalScrollBarWidth - 4);
+            VisibleCount = Math.Min(Count, Math.Max(1, availableWidth / MinimumColumnWidth));
+            columnWidth = Math.Min(MaximumColumnWidth, availableWidth / Math.Max(1, VisibleCount));
+            rowHeight = Math.Max(MinimumRowHeight, Height / RowsPerTree);
+            AutoScrollMinSize = page == null ? Size.Empty : new Size(0, rowHeight * RowsPerTree);
             MoveColumns(0);
         }
         protected override void OnScroll(ScrollEventArgs e){base.OnScroll(e);Invalidate();}
@@ -169,53 +183,107 @@ class TechTree : Panel {
         }
         protected override void OnPaint(PaintEventArgs e) {
             base.OnPaint(e);
-            if(page==null)return;
-            var g=e.Graphics;
-            int ox=-First*cell,oy=AutoScrollPosition.Y-34;
-            for(int i=0;i<4;i++) {
-                int top=oy+34+2*i*step;
-                using(var fill=new SolidBrush(i%2==0?Color.FromArgb(15,26,41):Color.FromArgb(19,31,48)))
-                    g.FillRectangle(fill,0,top,Width,step*2);
-                Print(g,ages[i]+"\nAge",new Rectangle(0,top,start,2*step),Color.LightSteelBlue,label);
+            if (page == null) {
+                return;
             }
+
+            int horizontalOffset = -First * columnWidth;
+            int verticalOffset = AutoScrollPosition.Y - 34;
+            DrawAgeBands(e.Graphics, verticalOffset);
+            DrawBuildingRoot(e.Graphics, horizontalOffset, verticalOffset);
+
+            foreach (var node in page.Nodes) {
+                if (IsVisibleColumn(node.X)) {
+                    DrawNode(e.Graphics, node, horizontalOffset, verticalOffset);
+                }
+            }
+        }
+
+        bool IsVisibleColumn(int column) {
+            return column >= First && column < First + VisibleCount;
+        }
+
+        void DrawAgeBands(Graphics graphics, int verticalOffset) {
+            for (int ageIndex = 0; ageIndex < 4; ageIndex++) {
+                int top = verticalOffset + 34 + 2 * ageIndex * rowHeight;
+                var bandColor = ageIndex % 2 == 0 ? Color.FromArgb(15,26,41) : Color.FromArgb(19,31,48);
+                using (var fill = new SolidBrush(bandColor)) {
+                    graphics.FillRectangle(fill, 0, top, Width, rowHeight * 2);
+                }
+                Print(graphics, ages[ageIndex] + "\nAge",
+                    new Rectangle(0, top, AgeLabelWidth, 2 * rowHeight), Color.LightSteelBlue, label);
+            }
+        }
+
+        void DrawBuildingRoot(Graphics graphics, int horizontalOffset, int verticalOffset) {
             // The building occupies the first slot in its age. Link the first
             // row of units and research to that root, then draw upgrade chains.
-            int rootRow=2*page.Age;
-            if(rootRow>=0 && page.Nodes.Min(n=>n.Y)>rootRow) {
-                int center=start+VisibleCount*cell/2;
-                int top=oy+34+rootRow*step+7;
-                int rootWidth=Math.Min(194,cell);
-                var box=new Rectangle(center-rootWidth/2,top,rootWidth,step-14);
-                using(var fill=new SolidBrush(Color.FromArgb(28,55,88)))g.FillRectangle(fill,box);
-                using(var pen=new Pen(building,1)) {
-                    g.DrawRectangle(pen,box);
-                    foreach(var child in page.Nodes.Where(n=>n.Y==rootRow+1)) {
-                        if(child.X<First || child.X>=First+VisibleCount)continue;
-                        int mid=ox+start+child.X*cell+cell/2;
-                        g.DrawLine(pen,center,box.Bottom,center,box.Bottom+7);
-                        g.DrawLine(pen,center,box.Bottom+7,mid,box.Bottom+7);
-                        g.DrawLine(pen,mid,box.Bottom+7,mid,box.Bottom+14);
-                    }
-                }
-                Print(g,(page.Missing?"× ":"■ ")+page.Title,box,page.Missing?missing:building,label);
+            int rootRow = 2 * page.Age;
+            if (rootRow < 0 || page.Nodes.Min(node => node.Y) <= rootRow) {
+                return;
             }
-            foreach(var n in page.Nodes) {
-                if(n.X<First || n.X>=First+VisibleCount)continue;
-                int x=ox+start+cell*n.X+5,y=oy+34+n.Y*step+7,w=cell-10,h=step-14;
-                var accent=n.Missing?missing:n.Kind=="Tech"?tech:n.Kind=="Unit"?unit:building;
-                if(n.Parent>=0) {
-                    int mid=x+w/2;
-                    using(var pen=new Pen(accent,2)) {
-                        g.DrawLine(pen,mid,oy+34+(n.Parent+1)*step-7,mid,y-2);
-                        g.DrawLines(pen,new[]{new Point(mid-4,y-6),new Point(mid,y-2),new Point(mid+4,y-6)});
-                    }
-                }
-                using(var bg=new SolidBrush(n.Missing?Color.FromArgb(55,36,47):Color.FromArgb(36,53,73)))
-                    g.FillRectangle(bg,x,y,w,h);
-                using(var bar=new SolidBrush(accent))g.FillRectangle(bar,x,y,3,h);
-                Print(g,n.Missing?"×":n.Kind=="Tech"?"◆":n.Kind=="Unit"?"●":"■",new Rectangle(x+4,y,16,h),accent,label);
-                Print(g,n.Name,new Rectangle(x+21,y,w-24,h),n.Missing?missing:Color.WhiteSmoke,small);
+
+            int center = AgeLabelWidth + VisibleCount * columnWidth / 2;
+            int top = verticalOffset + 34 + rootRow * rowHeight + 7;
+            int rootWidth = Math.Min(MaximumColumnWidth, columnWidth);
+            var box = new Rectangle(center - rootWidth / 2, top, rootWidth, rowHeight - 14);
+            using (var fill = new SolidBrush(Color.FromArgb(28,55,88))) {
+                graphics.FillRectangle(fill, box);
             }
+            using (var pen = new Pen(building, 1)) {
+                graphics.DrawRectangle(pen, box);
+                foreach (var child in page.Nodes.Where(node => node.Y == rootRow + 1)) {
+                    if (!IsVisibleColumn(child.X)) {
+                        continue;
+                    }
+
+                    int childCenter = horizontalOffset + AgeLabelWidth + child.X * columnWidth + columnWidth / 2;
+                    graphics.DrawLine(pen, center, box.Bottom, center, box.Bottom + 7);
+                    graphics.DrawLine(pen, center, box.Bottom + 7, childCenter, box.Bottom + 7);
+                    graphics.DrawLine(pen, childCenter, box.Bottom + 7, childCenter, box.Bottom + 14);
+                }
+            }
+            Print(graphics, (page.Missing ? "× " : "■ ") + page.Title, box, page.Missing ? missing : building, label);
+        }
+
+        void DrawNode(Graphics graphics, TreeNodeData node, int horizontalOffset, int verticalOffset) {
+            int x = horizontalOffset + AgeLabelWidth + columnWidth * node.X + 5;
+            int y = verticalOffset + 34 + node.Y * rowHeight + 7;
+            int width = columnWidth - 10;
+            int height = rowHeight - 14;
+
+            Color accent;
+            string symbol;
+            if (node.Missing) {
+                accent = missing;
+                symbol = "×";
+            } else if (node.Kind == "Tech") {
+                accent = tech;
+                symbol = "◆";
+            } else if (node.Kind == "Unit") {
+                accent = unit;
+                symbol = "●";
+            } else {
+                accent = building;
+                symbol = "■";
+            }
+
+            if (node.Parent >= 0) {
+                int center = x + width / 2;
+                using (var pen = new Pen(accent, 2)) {
+                    graphics.DrawLine(pen, center, verticalOffset + 34 + (node.Parent + 1) * rowHeight - 7, center, y - 2);
+                    graphics.DrawLines(pen, new[] { new Point(center - 4, y - 6), new Point(center, y - 2), new Point(center + 4, y - 6) });
+                }
+            }
+
+            using (var background = new SolidBrush(node.Missing ? Color.FromArgb(55,36,47) : Color.FromArgb(36,53,73))) {
+                graphics.FillRectangle(background, x, y, width, height);
+            }
+            using (var bar = new SolidBrush(accent)) {
+                graphics.FillRectangle(bar, x, y, 3, height);
+            }
+            Print(graphics, symbol, new Rectangle(x + 4, y, 16, height), accent, label);
+            Print(graphics, node.Name, new Rectangle(x + 21, y, width - 24, height), node.Missing ? missing : Color.WhiteSmoke, small);
         }
     }
 }

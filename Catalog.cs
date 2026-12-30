@@ -22,13 +22,25 @@ public class Catalog {
         }
     }
     public string Name(string input) {
-        if(String.IsNullOrWhiteSpace(input)) return null;
-        string key=input.Trim().Replace("_","").Replace(" ","").ToLowerInvariant();
-        if(key.StartsWith("civ")) key=key.Substring(3);
-        if(key=="maya") key="mayans";
-        if(key=="inca") key="incas";
-        if(key=="tupí" || key=="tupis") key="tupi";
-        return Cards.Keys.FirstOrDefault(x=>x.ToLowerInvariant()==key);
+        if (String.IsNullOrWhiteSpace(input)) {
+            return null;
+        }
+
+        string key = input.Trim().Replace("_", "").Replace(" ", "").ToLowerInvariant();
+        if (key.StartsWith("civ")) {
+            key = key.Substring(3);
+        }
+
+        // Match the catalog's canonical spelling for known provider aliases.
+        if (key == "maya") {
+            key = "mayans";
+        } else if (key == "inca") {
+            key = "incas";
+        } else if (key == "tupí" || key == "tupis") {
+            key = "tupi";
+        }
+
+        return Cards.Keys.FirstOrDefault(name => name.ToLowerInvariant() == key);
     }
     public Card Find(string input) {
         string name=Name(input);

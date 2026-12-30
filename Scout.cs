@@ -10,17 +10,24 @@ using Microsoft.Win32;
 partial class Scout : Form {
     const string Key=@"Software\AoE2Scout";
     const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
+    const int InitialPollIntervalMilliseconds = 500;
+    const int IdlePollIntervalSeconds = 5;
+    const int LivePollIntervalSeconds = 15;
+    const int MaximumBackoffSeconds = 240;
+    const int MaximumRetryAfterSeconds = 86400;
+    const int RequestTimeoutMilliseconds = 9000;
+    const long SteamIdBase = 76561197960265728L;
     const string Api="https://data.aoe2companion.com/api/";
-    NotifyIcon tray=new NotifyIcon();
-    Timer clock=new Timer();
+    readonly NotifyIcon tray=new NotifyIcon();
+    readonly Timer clock=new Timer();
     Session session=new Session();
     Label status,map,me,them;
-    Catalog data=Catalog.Load();
+    readonly Catalog data=Catalog.Load();
     ComboBox left,right;
     Comparison board;
-    bool syncing,details;
+    bool isUpdatingSelectors,details;
     Button tab,example,overview,yourTab,theirTab;
-    TechTree yours=new TechTree(), theirs=new TechTree();
+    readonly TechTree yours=new TechTree(), theirs=new TechTree();
 
     void SelectView(int view) {
 
@@ -35,12 +42,12 @@ partial class Scout : Form {
         }
         RefreshCards();
     }
-    string manualId;
-    TextBox profile=new TextBox();
-    CheckBox startup=new CheckBox();
-    string saved="",steam="",resolved="",screen="";
-    int failures,revision;
-    bool demo,quit;
+    string manualMatchId;
+    readonly TextBox profile=new TextBox();
+    readonly CheckBox startup=new CheckBox();
+    string savedProfileId="",steamAccountId="",resolvedProfileId="",savedScreenName="";
+    int consecutiveFailures,profileRevision;
+    bool isManualComparison,isQuitting;
     protected override bool ShowWithoutActivation { get {return true;} }
     static Color ink=Color.FromArgb(17,26,39), mint=Color.FromArgb(111,226,192),
         gold=Color.FromArgb(255,201,119), muted=Color.FromArgb(173,190,209);
@@ -57,7 +64,7 @@ partial class Scout : Form {
         b.Click+=(s,e)=>action(); Controls.Add(b);return b;
     }
     void Position() {
-        var target=Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==screen)
+        var target=Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==savedScreenName)
             ?? Screen.AllScreens.FirstOrDefault(s=>!s.Primary) ?? Screen.PrimaryScreen;
         var a=target.WorkingArea;
         Location=new Point(a.Left+Math.Max(0,(a.Width-Width)/2),a.Top+Math.Max(0,(a.Height-Height)/2));
@@ -74,43 +81,77 @@ partial class Scout : Form {
         box.Items.AddRange(data.Cards.Keys.OrderBy(k=>k).ToArray());
         box.SelectedIndex=0;
         box.SelectedIndexChanged+=(s,e)=>{
-            if(syncing)return;
-            demo=true; manualId=session.Current==null?null:session.Current.Id;
+            if (isUpdatingSelectors) {
+                return;
+            }
+
+            isManualComparison = true;
+            manualMatchId = session.Current == null ? null : session.Current.Id;
             PaintMatch(session.Current);
         };
         Controls.Add(box); return box;
     }
-    void Side(ComboBox box, Label caption,string civ,string player) {
-        string name=data.Name(civ);
-        if(!demo)box.SelectedIndex=name==null?0:box.Items.IndexOf(name);
-        var card=data.Find(box.SelectedItem as string);
-        caption.Text=card!=null ? (demo?"":String.IsNullOrEmpty(player)?"":player+"   ·   ")+card.Role :
-            (String.IsNullOrEmpty(civ) || demo?"Select a civilization":player+"   ·   "+civ+"   ·   No data yet");
+    void Side(ComboBox picker, Label caption, string civ, string player) {
+        string name = data.Name(civ);
+        if (!isManualComparison) {
+            picker.SelectedIndex = name == null ? 0 : picker.Items.IndexOf(name);
+        }
+
+        var card = data.Find(picker.SelectedItem as string);
+        if (card != null) {
+            string playerPrefix = isManualComparison || String.IsNullOrEmpty(player) ? "" : player + "   ·   ";
+            caption.Text = playerPrefix + card.Role;
+        } else if (String.IsNullOrEmpty(civ) || isManualComparison) {
+            caption.Text = "Select a civilization";
+        } else {
+            caption.Text = player + "   ·   " + civ + "   ·   No data yet";
+        }
     }
-    void PaintMatch(Match m) {
-        syncing=true;
-        Side(left,me,m==null?null:m.You,m==null?"":m.YourName);
-        Side(right,them,m==null?null:m.Enemy,m==null?"":m.EnemyName);
-        syncing=false;
-        example.Enabled=m==null && left.SelectedIndex==0 && right.SelectedIndex==0;
+
+    void PaintMatch(Match match) {
+        isUpdatingSelectors = true;
+        Side(left, me, match == null ? null : match.You, match == null ? "" : match.YourName);
+        Side(right, them, match == null ? null : match.Enemy, match == null ? "" : match.EnemyName);
+        isUpdatingSelectors = false;
+
+        example.Enabled = match == null && left.SelectedIndex == 0 && right.SelectedIndex == 0;
         RefreshCards();
-        map.Text=demo?"Manual comparison":m==null?"Waiting for a 1v1":(String.IsNullOrEmpty(m.Map)?"":m.Map+"   ·   ")+"#"+m.Id;
+
+        if (isManualComparison) {
+            map.Text = "Manual comparison";
+        } else if (match == null) {
+            map.Text = "Waiting for a 1v1";
+        } else {
+            string mapPrefix = String.IsNullOrEmpty(match.Map) ? "" : match.Map + "   ·   ";
+            map.Text = mapPrefix + "#" + match.Id;
+        }
     }
+
     void RefreshCards() {
-        string x=data.Name(left.SelectedItem as string),y=data.Name(right.SelectedItem as string);
-        board.Display(x,y,details);
-        yourTab.Text="Your tree   /   "+(x??"Choose civ");
-        theirTab.Text="Opponent tree   /   "+(y??"Choose civ");
-        yours.SetCiv(x);
-        theirs.SetCiv(y);
+        string localCivilization = data.Name(left.SelectedItem as string);
+        string opponentCivilization = data.Name(right.SelectedItem as string);
+        board.Display(localCivilization, opponentCivilization, details);
+        yourTab.Text = "Your tree   /   " + (localCivilization ?? "Choose civ");
+        theirTab.Text = "Opponent tree   /   " + (opponentCivilization ?? "Choose civ");
+        yours.SetCiv(localCivilization);
+        theirs.SetCiv(opponentCivilization);
     }
     void Resume() {
-        demo=false; manualId=null; PaintMatch(session.Current);
+        isManualComparison = false;
+        manualMatchId = null;
+        PaintMatch(session.Current);
     }
     void Preview() {
-        if(session.Current!=null || left.SelectedIndex!=0 || right.SelectedIndex!=0)return;
-        syncing=true;left.SelectedItem="Britons";right.SelectedItem="Franks";syncing=false;
-        demo=true;manualId=session.Current==null?null:session.Current.Id;
+        if (session.Current != null || left.SelectedIndex != 0 || right.SelectedIndex != 0) {
+            return;
+        }
+
+        isUpdatingSelectors = true;
+        left.SelectedItem = "Britons";
+        right.SelectedItem = "Franks";
+        isUpdatingSelectors = false;
+        isManualComparison = true;
+        manualMatchId = session.Current == null ? null : session.Current.Id;
         PaintMatch(session.Current);
     }
     Scout(bool hidden) {
@@ -119,12 +160,12 @@ partial class Scout : Form {
         FormBorderStyle=FormBorderStyle.None; MaximizeBox=false;
         StartPosition=FormStartPosition.Manual;
         using(var k=Registry.CurrentUser.CreateSubKey(Key)) {
-            saved=(string)k.GetValue("Profile",""); screen=(string)k.GetValue("Screen","");
+            savedProfileId=(string)k.GetValue("Profile",""); savedScreenName=(string)k.GetValue("Screen","");
         }
         Position();
         ResizeEnd+=(s,e)=>{
-            screen=Screen.FromControl(this).DeviceName;
-            using(var k=Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Screen",screen);
+            savedScreenName=Screen.FromControl(this).DeviceName;
+            using(var k=Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Screen",savedScreenName);
         };
         BuildTitle();
         overview=ButtonAt("Overview",8,144,145,()=>SelectView(0));
@@ -145,7 +186,7 @@ partial class Scout : Form {
         SelectView(0);
         status=TextAt("Checking for Age of Empires II…",20,foot,885,35,10,mint);
         TextAt("AoE profile ID   /   blank for Steam",20,foot+36,227,32,10,muted);
-        profile.Bounds=new Rectangle(252,foot+39,125,29); profile.Text=saved;
+        profile.Bounds=new Rectangle(252,foot+39,125,29); profile.Text=savedProfileId;
         Controls.Add(profile);
         ButtonAt("Save",385,foot+35,72,SaveProfile);
         startup.SetBounds(490,foot+36,201,30); startup.ForeColor=Color.White;
@@ -164,27 +205,40 @@ partial class Scout : Form {
         var menu=new ContextMenuStrip();
         menu.Items.Add("Show Scout",null,(s,e)=>{Reveal(); Activate();});
         menu.Items.Add("Hide",null,(s,e)=>Hide());
-        menu.Items.Add("Quit",null,(s,e)=>{quit=true; tray.Dispose(); Application.Exit();});
+        menu.Items.Add("Quit",null,(s,e)=>{isQuitting=true; tray.Dispose(); Application.Exit();});
         tray.Text="Scout · AoE II DE"; tray.Icon=Crest(16);
         tray.ContextMenuStrip=menu; tray.DoubleClick+=(s,e)=>{Reveal(); Activate();}; tray.Visible=true;
-        FormClosing+=(s,e)=>{if(!quit && e.CloseReason==CloseReason.UserClosing){e.Cancel=true; Hide();}};
+        FormClosing+=(s,e)=>{if(!isQuitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true; Hide();}};
         PaintMatch(null);
         if(!hidden) Reveal();
-        clock.Tick+=async (s,e)=>await Poll();
-        clock.Interval=500; clock.Start();
+        clock.Tick+=async (s,e)=>await PollAsync();
+        clock.Interval=InitialPollIntervalMilliseconds; clock.Start();
     }
     void SaveProfile() {
-        string p=profile.Text.Trim();
-        uint id;
-        if(p!="" && (!uint.TryParse(p,out id)||id==0)) {status.Text="Enter a numeric AoE profile ID or leave blank for Steam.";return;}
-        using(var k=Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Profile",p);
-        saved=p; revision++; steam=resolved=""; session=new Session();
-        demo=false; PaintMatch(null); status.Text="Saved. Checking on next refresh…";
-        clock.Interval=500;
+        string enteredProfileId = profile.Text.Trim();
+        uint numericProfileId;
+        if (enteredProfileId != "" && (!uint.TryParse(enteredProfileId, out numericProfileId) || numericProfileId == 0)) {
+            status.Text = "Enter a numeric AoE profile ID or leave blank for Steam.";
+            return;
+        }
+
+        using (var settings = Registry.CurrentUser.CreateSubKey(Key)) {
+            settings.SetValue("Profile", enteredProfileId);
+        }
+
+        // Invalidate any in-flight lookup and clear the Steam mapping for the next poll.
+        savedProfileId = enteredProfileId;
+        profileRevision++;
+        steamAccountId = resolvedProfileId = "";
+        session = new Session();
+        isManualComparison = false;
+        PaintMatch(null);
+        status.Text = "Saved. Checking on next refresh…";
+        clock.Interval = InitialPollIntervalMilliseconds;
     }
     static string Get(string path) {
         var request=(HttpWebRequest)WebRequest.Create(Api+path);
-        request.Timeout=request.ReadWriteTimeout=9000;
+        request.Timeout = request.ReadWriteTimeout = RequestTimeoutMilliseconds;
         request.UserAgent="AoE2Scout/0.1";
         using(var response=request.GetResponse())
         using(var reader=new System.IO.StreamReader(response.GetResponseStream())) return reader.ReadToEnd();
@@ -194,59 +248,100 @@ partial class Scout : Form {
         foreach(var p in list) p.Dispose();
         return list.Length>0;
     }
-    void AcceptMatch(Match m) {
-        bool had=session.Current!=null;
-        bool open=session.Apply(m);
-        if(open && m.Id!=manualId)demo=false;
+    void AcceptMatch(Match match) {
+        bool hadMatch = session.Current != null;
+        bool shouldOpen = session.Apply(match);
+        if (shouldOpen && match.Id != manualMatchId) {
+            isManualComparison = false;
+        }
+
         PaintMatch(session.Current);
-        if(open) Reveal();
-        if(had && m==null && !demo) Hide();
-    }
-    async Task Poll() {
-        clock.Stop();
-        int version=revision, delay=5;
-        try {
-            if(!Running()) {
-                if(session.Current!=null && !demo) {PaintMatch(null);Hide();}
-                session=new Session();
-                status.Text="Waiting for Age of Empires II DE   ·   Watching from the tray";
-                return;
-            }
-            delay=15;
-            string id=saved;
-            if(id=="") {
-                int active=Convert.ToInt32(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam\ActiveProcess","ActiveUser",0));
-                if(active==0) {status.Text="Steam unavailable. Enter your AoE profile ID below.";return;}
-                string sid=(76561197960265728L+(uint)active).ToString();
-                if(sid!=steam) {
-                    session=new Session(); PaintMatch(null);
-                    string found=await Task.Run(()=>Match.Profile(Get("profiles?steam_id="+sid)));
-                    uint parsed;
-                    if(version!=revision)return;
-                    if(!uint.TryParse(found,out parsed)||parsed==0)throw new FormatException();
-                    steam=sid; resolved=found;
-                }
-                id=resolved;
-            }
-            var m=await Task.Run(()=>Match.Read(Get("matches?profile_ids="+Uri.EscapeDataString(id)+"&limit=1"),id,DateTime.UtcNow));
-            if(version!=revision || !Running())return;
-            failures=0;
-            AcceptMatch(m);
-            status.Text=(m==null?"Watching for a 1v1":m.Pending?"Waiting for civilization picks":"Live 1v1")+
-                "   ·   Profile "+id+"   ·   Checked "+DateTime.Now.ToString("HH:mm:ss");
-        } catch(Exception ex) {
-            delay=Math.Min(240,15 << Math.Min(4,++failures));
-            var web=ex as WebException;
-            if(web!=null && web.Response!=null) {
-                int seconds;
-                if(int.TryParse(web.Response.Headers["Retry-After"],out seconds)) delay=Math.Max(delay,Math.Min(seconds,86400));
-                web.Response.Close();
-            }
-            status.Text="Lookup failed   ·   Data may be stale   ·   Retrying in "+delay+"s";
-        } finally {
-            if(!quit){clock.Interval=version==revision?delay*1000:500; clock.Start();}
+        if (shouldOpen) {
+            Reveal();
+        }
+        if (hadMatch && match == null && !isManualComparison) {
+            Hide();
         }
     }
+
+    async Task PollAsync() {
+        // Stop the timer while a request is in flight. Its next interval is set
+        // in finally, even when we return early or the lookup fails.
+        clock.Stop();
+        int requestedRevision = profileRevision;
+        int delaySeconds = IdlePollIntervalSeconds;
+        try {
+            if (!Running()) {
+                if (session.Current != null && !isManualComparison) {
+                    PaintMatch(null);
+                    Hide();
+                }
+                session = new Session();
+                status.Text = "Waiting for Age of Empires II DE   ·   Watching from the tray";
+                return;
+            }
+
+            delaySeconds = LivePollIntervalSeconds;
+            string profileId = savedProfileId;
+            if (profileId == "") {
+                int activeAccount = Convert.ToInt32(Registry.GetValue(
+                    @"HKEY_CURRENT_USER\Software\Valve\Steam\ActiveProcess", "ActiveUser", 0));
+                if (activeAccount == 0) {
+                    status.Text = "Steam unavailable. Enter your AoE profile ID below.";
+                    return;
+                }
+
+                string currentSteamId = (SteamIdBase + (uint)activeAccount).ToString();
+                if (currentSteamId != steamAccountId) {
+                    session = new Session();
+                    PaintMatch(null);
+                    string foundProfileId = await Task.Run(() => Match.Profile(Get("profiles?steam_id=" + currentSteamId)));
+
+                    // Saving a different profile while the lookup is running invalidates this response.
+                    if (requestedRevision != profileRevision) {
+                        return;
+                    }
+                    uint parsedProfileId;
+                    if (!uint.TryParse(foundProfileId, out parsedProfileId) || parsedProfileId == 0) {
+                        throw new FormatException();
+                    }
+                    steamAccountId = currentSteamId;
+                    resolvedProfileId = foundProfileId;
+                }
+                profileId = resolvedProfileId;
+            }
+
+            var match = await Task.Run(() => Match.Read(
+                Get("matches?profile_ids=" + Uri.EscapeDataString(profileId) + "&limit=1"), profileId, DateTime.UtcNow));
+            if (requestedRevision != profileRevision || !Running()) {
+                return;
+            }
+
+            consecutiveFailures = 0;
+            AcceptMatch(match);
+            string matchStatus = match == null ? "Watching for a 1v1" :
+                match.Pending ? "Waiting for civilization picks" : "Live 1v1";
+            status.Text = matchStatus + "   ·   Profile " + profileId + "   ·   Checked " + DateTime.Now.ToString("HH:mm:ss");
+        } catch (Exception exception) {
+            delaySeconds = Math.Min(MaximumBackoffSeconds, LivePollIntervalSeconds << Math.Min(4, ++consecutiveFailures));
+            var webException = exception as WebException;
+            if (webException != null && webException.Response != null) {
+                int retryAfterSeconds;
+                if (int.TryParse(webException.Response.Headers["Retry-After"], out retryAfterSeconds)) {
+                    delaySeconds = Math.Max(delaySeconds, Math.Min(retryAfterSeconds, MaximumRetryAfterSeconds));
+                }
+                webException.Response.Close();
+            }
+            status.Text = "Lookup failed   ·   Data may be stale   ·   Retrying in " + delaySeconds + "s";
+        } finally {
+            if (!isQuitting) {
+                clock.Interval = requestedRevision == profileRevision
+                    ? delaySeconds * 1000 : InitialPollIntervalMilliseconds;
+                clock.Start();
+            }
+        }
+    }
+
     [STAThread] static void Main(string[] args) {
         bool first;
         using(var mutex=new System.Threading.Mutex(true,@"Local\AoE2Scout_v1",out first)) {

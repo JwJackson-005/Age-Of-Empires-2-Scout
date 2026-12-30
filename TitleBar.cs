@@ -4,24 +4,33 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 
 partial class Scout {
+    const int WindowStyleMinimizeBox = 0x20000;
+    const int NonClientLeftButtonDown = 0xA1;
+    const int CaptionHitTest = 2;
+
     [DllImport("user32.dll")]
     static extern bool ReleaseCapture();
     [DllImport("user32.dll", CharSet=CharSet.Auto)]
     static extern IntPtr SendMessage(IntPtr hwnd,int message,IntPtr wParam,IntPtr lParam);
     protected override CreateParams CreateParams {
         get {
-            var cp=base.CreateParams;
+            var parameters = base.CreateParams;
             // Let Windows restore and minimize a borderless window from its taskbar button.
-            cp.Style|=0x20000; // WS_MINIMIZEBOX
-            return cp;
+            parameters.Style |= WindowStyleMinimizeBox;
+            return parameters;
         }
     }
     void DragTitle(object sender,MouseEventArgs e) {
-        if(e.Button!=MouseButtons.Left || Environment.OSVersion.Platform!=PlatformID.Win32NT)return;
+        if (e.Button != MouseButtons.Left || Environment.OSVersion.Platform != PlatformID.Win32NT) {
+            return;
+        }
+
         ReleaseCapture();
-        var p=Cursor.Position;
+        var cursorPosition = Cursor.Position;
         // Delegate dragging (including across monitors) to the Windows caption handler.
-        SendMessage(Handle,0xA1,(IntPtr)2,(IntPtr)((p.X&65535)|(p.Y<<16)));
+        // The Windows message packs screen X and Y into the low and high words.
+        int packedPosition = (cursorPosition.X & 65535) | (cursorPosition.Y << 16);
+        SendMessage(Handle, NonClientLeftButtonDown, (IntPtr)CaptionHitTest, (IntPtr)packedPosition);
     }
     static Icon Crest(int size) {
         using(var stream=typeof(Scout).Assembly.GetManifestResourceStream("Scout.ico"))
